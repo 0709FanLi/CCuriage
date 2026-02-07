@@ -1,0 +1,106 @@
+---
+alwaysApply: false
+---
+
+## 后端目录规范（FastAPI + MySQL + Docker，企业级）
+
+下面是推荐的**企业级后端目录**（以 `FastAPI` 为框架、`MySQL` 为数据库、`Docker` 为部署方案），强调**分层架构、可测试性、可观测性、可迁移性**。
+
+```text
+project_name/                          # 项目根目录（业务名），如 "ai_business_api"
+├── src/                               # 源代码（建议启用 src-layout）
+│   ├── main.py                        # 应用入口（创建 FastAPI app，挂载路由，注册中间件）
+│   ├── api/                           # API 层：只负责 HTTP 协议/校验/响应，不写业务逻辑
+│   │   ├── __init__.py
+│   │   ├── dependencies.py            # 依赖注入：db_session、current_user、settings 等
+│   │   └── routers/                   # 路由分组：按业务域拆分
+│   │       ├── __init__.py
+│   │       ├── auth.py                # 认证相关接口（JWT 登录/刷新/登出）
+│   │       ├── users.py               # 用户管理接口
+│   │       └── business.py            # 核心业务接口（对 services 做薄封装）
+│   ├── core/                          # 核心横切能力：中间件、安全、生命周期、监控
+│   │   ├── __init__.py
+│   │   ├── middleware.py              # CORS、压缩、请求日志、trace_id 等
+│   │   ├── security.py                # JWT、密码哈希、权限校验（供 services 使用）
+│   │   └── lifespan.py                # 启停事件：连接池、缓存等资源初始化/释放
+│   ├── services/                      # 服务层：业务逻辑编排（可调用 repositories、llm、外部系统）
+│   │   ├── __init__.py
+│   │   ├── auth_service.py
+│   │   ├── user_service.py
+│   │   ├── business_service.py
+│   │   └── llm_service.py             # 大模型调用封装（httpx + 重试 + 超时 + 错误处理）
+│   ├── db/                            # 数据库层：MySQL/SQLAlchemy 会话、ORM、仓储
+│   │   ├── __init__.py
+│   │   ├── base.py                    # Declarative Base（ORM 基类）
+│   │   ├── session.py                 # 引擎/连接池/会话管理（禁止全局会话）
+│   │   ├── models/                    # ORM Models（表定义），如 user.py/business.py
+│   │   │   ├── __init__.py
+│   │   │   ├── user.py
+│   │   │   └── business.py
+│   │   └── repositories/              # 仓储层：封装 CRUD，避免 services 直接写 SQL
+│   │       ├── __init__.py
+│   │       ├── user_repository.py
+│   │       └── business_repository.py
+│   ├── schemas/                       # Pydantic schemas：请求/响应 DTO（不与 ORM 混用）
+│   │   ├── __init__.py
+│   │   ├── user.py
+│   │   └── business.py
+│   ├── utils/                         # 通用工具：日志、异常、加密、时间等（不依赖业务）
+│   │   ├── __init__.py
+│   │   ├── logging.py                 # 日志配置（结构化字段、trace_id、脱敏）
+│   │   ├── exceptions.py              # 自定义异常（领域异常 -> API 层统一映射）
+│   │   └── helpers.py
+│   └── config/                        # 配置：从环境变量加载（分环境，禁止硬编码密钥）
+│       ├── __init__.py
+│       └── settings.py                # pydantic-settings：DB_DSN、JWT_SECRET、LLM_KEY 等
+├── alembic/                           # 数据库迁移（强烈建议使用 Alembic 管理 MySQL schema）
+│   ├── env.py
+│   ├── script.py.mako
+│   └── versions/
+├── docker/                            # Docker 相关资源（镜像、初始化脚本、配置）
+│   ├── backend.Dockerfile             # 生产镜像（最小化、非 root、健康检查）
+│   ├── backend.dev.Dockerfile         # 开发镜像（热更新、调试工具可选）
+│   └── mysql/
+│       ├── conf.d/                    # MySQL 自定义配置（可选）
+│       └── initdb.d/                  # 初始化脚本（创建库/用户/种子数据，可选）
+├── docker-compose.yml                 # 开发/本地：backend + mysql（必要时加 redis 等）
+├── docker-compose.prod.yml            # 生产：更严格的资源限制、只读卷、健康检查、日志
+├── scripts/                           # 运维脚本：迁移、初始化、数据修复（不参与运行时 import）
+│   ├── migrate_db.py
+│   └── deploy.sh
+├── tests/                             # 测试：pytest（单测/集成分层）
+│   ├── __init__.py
+│   ├── conftest.py                    # 测试夹具：db fixture、client、mocks
+│   ├── unit/
+│   │   └── test_services.py
+│   └── integration/
+│       └── test_api.py
+├── docs/                              # 文档：API、架构、运维说明
+│   ├── api.md
+│   └── architecture.md
+├── .env                               # 本地环境变量（不提交）
+├── .env.example                       # 环境变量模板（可提交）
+├── .gitignore
+├── README.md
+├── pyproject.toml                     # 依赖与工具链（建议在此统一：ruff/black/mypy/pytest）
+└── requirements.txt                   # 若使用 pip：显式锁版本（或由工具生成）
+```
+
+### 目录规则（企业级约束）
+
+- **命名一致性**：目录/文件使用 `snake_case`；类用 `CamelCase`；常量全大写；避免随意缩写。
+- **分层强约束**：
+  - **API 层**（`src/api`）只做参数校验、鉴权依赖注入、调用服务层、返回响应；禁止写 SQL/访问 ORM。
+  - **服务层**（`src/services`）做业务逻辑编排；调用仓储层与外部系统（如大模型）；保持方法短小、单一职责。
+  - **仓储层**（`src/db/repositories`）封装数据库访问；避免 services 直接拼 SQL，统一分页/预加载/事务策略。
+  - **ORM 模型**（`src/db/models`）只定义表与约束；**Pydantic schemas**（`src/schemas`）只用于请求/响应结构化。
+- **MySQL 约定**：
+  - 所有 schema 变更通过 **Alembic**（`alembic/`）管理，禁止手工改库不留痕。
+  - 连接信息通过环境变量提供（如 `MYSQL_HOST`/`MYSQL_PORT`/`MYSQL_USER`/`MYSQL_PASSWORD`/`MYSQL_DATABASE` 或统一 `DB_DSN`）。
+  - 使用连接池；事务边界清晰（服务层或仓储层统一控制），避免隐式提交。
+- **Docker 生产化**：
+  - `docker-compose.yml` 面向本地开发，`docker-compose.prod.yml` 面向生产（资源限制、健康检查、只读文件系统等）。
+  - MySQL 初始化脚本放到 `docker/mysql/initdb.d/`，避免手动创建库表。
+- **配置与密钥**：`.env` 永不提交；提供 `.env.example`；所有密钥只从环境变量加载。
+- **可观测性**：统一日志（结构化字段、trace_id）、统一异常映射（领域异常 -> HTTP 响应），关键路径打点。
+- **测试策略**：至少包含 happy path + error path；仓储/服务优先单测，关键路由走集成测试。

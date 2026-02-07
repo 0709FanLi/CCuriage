@@ -1,0 +1,113 @@
+"""Topic endpoints."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.dependencies import get_db_session
+from db.repositories.topic_repository import UNSET
+from schemas.topic import TopicCreate, TopicListResponse, TopicPublic, TopicUpdate
+from services.topic_service import TopicService
+
+router = APIRouter()
+_topic_service = TopicService()
+
+
+@router.get('', response_model=TopicListResponse)
+async def list_topics(
+    category: str | None = None,
+    exclude_category: str | None = Query(default=None, alias='excludeCategory'),
+    query: str | None = Query(default=None, alias='q'),
+    is_hot: bool | None = Query(default=None, alias='isHot'),
+    is_trending: bool | None = Query(default=None, alias='isTrending'),
+    source: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_db_session),
+) -> TopicListResponse:
+    """List topics (supports category/search filters)."""
+
+    items = await _topic_service.list_topics(
+        session=session,
+        category=category,
+        exclude_category=exclude_category,
+        query=query,
+        is_hot=is_hot,
+        is_trending=is_trending,
+        source=source,
+        limit=limit,
+        offset=offset,
+    )
+    return TopicListResponse(
+        items=[
+            TopicPublic(
+                id=t.id,
+                title=t.title,
+                category=t.category,  # type: ignore[arg-type]
+                tags=t.tags or [],
+                is_hot=t.is_hot,
+                is_trending=t.is_trending,
+                link_url=t.source_ref,
+            )
+            for t in items
+        ]
+    )
+
+
+@router.post('', response_model=TopicPublic)
+async def create_topic(
+    payload: TopicCreate,
+    session: AsyncSession = Depends(get_db_session),
+) -> TopicPublic:
+    """Create a topic."""
+
+    topic = await _topic_service.create_topic(
+        session=session,
+        title=payload.title.strip(),
+        category=payload.category,
+        tags=payload.tags,
+        is_hot=payload.is_hot,
+        is_trending=payload.is_trending,
+        source='user',
+        source_ref=payload.link_url,
+    )
+    await session.commit()
+    return TopicPublic(
+        id=topic.id,
+        title=topic.title,
+        category=topic.category,  # type: ignore[arg-type]
+        tags=topic.tags or [],
+        is_hot=topic.is_hot,
+        is_trending=topic.is_trending,
+        link_url=topic.source_ref,
+    )
+
+
+@router.patch('/{topic_id}', response_model=TopicPublic)
+async def update_topic(
+    topic_id: int,
+    payload: TopicUpdate,
+    session: AsyncSession = Depends(get_db_session),
+) -> TopicPublic:
+    """Update a topic (partial)."""
+
+    source_ref = payload.link_url if 'link_url' in payload.model_fields_set else UNSET
+    topic = await _topic_service.update_topic(
+        session=session,
+        topic_id=topic_id,
+        title=payload.title,
+        is_trending=payload.is_trending,
+        source_ref=source_ref,
+    )
+    await session.commit()
+    return TopicPublic(
+        id=topic.id,
+        title=topic.title,
+        category=topic.category,  # type: ignore[arg-type]
+        tags=topic.tags or [],
+        is_hot=topic.is_hot,
+        is_trending=topic.is_trending,
+        link_url=topic.source_ref,
+    )
+

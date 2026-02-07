@@ -1,0 +1,50 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ccuriage
+      MYSQL_USER: ccuriage
+      MYSQL_PASSWORD: ccuriage
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysqldata:/var/lib/mysql
+      - ./backend/docker/mysql/initdb.d:/docker-entrypoint-initdb.d
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ./docker/backend.dev.Dockerfile
+    env_file:
+      - ./.env
+    environment:
+      APP_ENV: development
+      APP_LOG_LEVEL: INFO
+      APP_ALLOWED_ORIGINS: http://localhost:3005
+      APP_DB_DSN: mysql+aiomysql://ccuriage:ccuriage@db:3306/ccuriage?charset=utf8mb4
+      APP_DB_DSN_SYNC: mysql+pymysql://ccuriage:ccuriage@db:3306/ccuriage?charset=utf8mb4
+      APP_JWT_SECRET: CHANGE_ME
+      APP_JWT_ALGORITHM: HS256
+      APP_JWT_EXPIRES_MINUTES: "10080"
+      APP_LLM_BASE_URL: ""
+      APP_LLM_API_KEY: ""
+      APP_LLM_MODEL: ""
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8006:8000"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/alembic:/app/alembic
+      - ./backend/alembic.ini:/app/alembic.ini
+
+volumes:
+  mysqldata:
+

@@ -1,0 +1,181 @@
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { useWorkflow } from "@/context/WorkflowContext";
+import { StepNavigation } from "./StepNavigation";
+import { TopicSelection } from "./TopicSelection";
+import { TemplateSelection } from "./TemplateSelection";
+import { ImageTemplateSelection } from "./ImageTemplateSelection";
+import { TaskCard } from "./TaskCard";
+import { ResultPage } from "./ResultPage";
+import { ImageEditorPanel } from "./ImageEditorPanel";
+import { Logo } from "@/components/Logo";
+import { UserAvatar } from "@/components/UserAvatar";
+import { AuthDialog } from "@/components/auth/AuthDialog";
+import { LoginRequiredDialog } from "@/components/auth/LoginRequiredDialog";
+import { useAuthStore } from "@/features/auth/store";
+import { useNavigate } from "react-router-dom";
+import { Loader2, Sparkles } from "lucide-react";
+
+export const WorkflowLayout = () => {
+  const [authOpen, setAuthOpen] = useState(false);
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+  const { currentStep, isNavExpanded, resetWorkflow, creationType, taskCard } = useWorkflow();
+  const isLoggedIn = Boolean(useAuthStore((s) => s.user && s.token));
+  const navigate = useNavigate();
+  const is_script_generating = Boolean(
+    creationType === "video" && currentStep === 3 && taskCard?.script_generation_inflight
+  );
+
+  const require_login_then = (path: string) => {
+    if (isLoggedIn) {
+      navigate(path);
+      return;
+    }
+    setPendingPath(path);
+    setLoginPromptOpen(true);
+  };
+
+  const renderStep = () => {
+    if (creationType === "image") {
+      switch (currentStep) {
+        case 1:
+          return <TopicSelection />;
+        case 2:
+          return <ImageTemplateSelection />;
+        case 3:
+          return <ImageEditorPanel />;
+        default:
+          return <TopicSelection />;
+      }
+    }
+
+    switch (currentStep) {
+      case 1:
+        return <TopicSelection />;
+      case 2:
+        return <TemplateSelection />;
+      case 3:
+        return <TaskCard />;
+      case 4:
+        return <ResultPage />;
+      default:
+        return <TopicSelection />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background relative overflow-hidden">
+      {/* Top Header */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-background/60 backdrop-blur-xl border-b border-border/30">
+        <div className="container mx-auto px-6 py-3 flex items-center justify-between">
+          <Logo
+            size="sm"
+            onClick={() => {
+              resetWorkflow();
+              navigate("/");
+            }}
+            className="cursor-pointer"
+          />
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">AI驱动</span>
+            <UserAvatar
+              size="sm"
+              onLoginClick={() => setAuthOpen(true)}
+              onHistoryClick={() => require_login_then("/history")}
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Background gradients */}
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-gradient-radial from-primary/5 via-primary/2 to-transparent rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-gradient-radial from-accent/5 via-accent/2 to-transparent rounded-full blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 w-[400px] h-[400px] bg-gradient-radial from-purple/5 via-purple/2 to-transparent rounded-full blur-3xl" />
+      </div>
+
+      {/* Step Navigation */}
+      <StepNavigation />
+
+      {/* Main Content */}
+      <main
+        className={cn(
+          "relative z-10 flex-1 transition-all duration-500 ease-out p-6 pt-28",
+          isNavExpanded ? "ml-72" : "ml-20"
+        )}
+      >
+        <div className="max-w-7xl mx-auto h-[calc(100vh-6.5rem)] lg:h-[calc(100vh-8.5rem)]">
+          {renderStep()}
+        </div>
+      </main>
+
+      {/* Auth Dialog */}
+      <LoginRequiredDialog
+        open={loginPromptOpen}
+        onOpenChange={setLoginPromptOpen}
+        onLogin={() => setAuthOpen(true)}
+      />
+
+      <AuthDialog
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        onLoginSuccess={() => {
+          if (!pendingPath) return;
+          const target = pendingPath;
+          setPendingPath(null);
+          navigate(target);
+        }}
+      />
+
+      {/* Global overlay: block all interactions while generating script */}
+      {is_script_generating ? (
+        <div
+          className={cn(
+            "fixed inset-0 z-[9999] cursor-wait",
+            "bg-background/25 backdrop-blur-md"
+          )}
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute top-0 right-0 w-[900px] h-[900px] bg-gradient-radial from-primary/10 via-primary/5 to-transparent rounded-full blur-3xl" />
+            <div className="absolute bottom-0 left-0 w-[700px] h-[700px] bg-gradient-radial from-accent/10 via-accent/5 to-transparent rounded-full blur-3xl" />
+            <div className="absolute top-1/2 left-1/2 w-[420px] h-[420px] bg-gradient-radial from-purple/10 via-purple/5 to-transparent rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
+          </div>
+
+          <div className="h-full w-full flex items-center justify-center px-6">
+            <div className="w-full max-w-lg rounded-2xl border border-border/40 bg-card/55 backdrop-blur-xl shadow-2xl overflow-hidden">
+              <div className="p-6 bg-gradient-to-br from-primary/10 via-accent/5 to-purple-500/10">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl gradient-brand flex items-center justify-center shadow-glow-primary">
+                    <Loader2 className="w-6 h-6 text-primary-foreground animate-spin" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold text-foreground">AI 正在生成脚本…</div>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>正在根据选题与参数生成更好的内容结构与情绪曲线</span>
+                </div>
+
+                <div className="mt-6 flex justify-center gap-2">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      // eslint-disable-next-line react/no-array-index-key
+                      key={i}
+                      className="w-2.5 h-2.5 rounded-full gradient-brand animate-bounce"
+                      style={{ animationDelay: `${i * 0.15}s` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};

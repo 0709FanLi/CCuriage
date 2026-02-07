@@ -1,0 +1,22 @@
+node_modules
+.env
+.env.example
+.venv
+.DS_Store
+.idea
+.vscode
+.pytest_cache
+.ruff_cache
+.ruff_cache
+
+public/
+
+__pycache__/
+
+# deployment artifacts (do not commit)
+backend.env
+*.tgz
+
+# local scratch / accidental secret files
+Untitled
+${out_file}

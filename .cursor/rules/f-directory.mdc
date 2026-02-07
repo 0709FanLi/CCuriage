@@ -1,0 +1,55 @@
+---
+alwaysApply: false
+---
+
+## 前端目录规范（React + Vite + TypeScript，企业级）
+
+你当前前端是 **React + Vite + TypeScript**，并使用了 **react-router**（路由）、**@tanstack/react-query**（server state）以及 **shadcn/ui**（UI 组件）。
+企业级目标是：**按层分离、按业务域聚合、统一 API/错误处理、客户端状态可控**。
+
+```text
+frontend/
+├── index.html
+├── package.json
+├── vite.config.ts
+├── tsconfig*.json
+├── public/
+├── src/
+│   ├── main.tsx                  # 入口：createRoot(App)
+│   ├── App.tsx                   # 根组件：Providers + Router + ErrorBoundary
+│   ├── app/                      # 应用层：路由/全局 provider/错误边界/主题
+│   │   ├── router.tsx            # 路由表（支持 lazy/Suspense）
+│   │   ├── ErrorBoundary.tsx
+│   │   └── ThemeProvider.tsx
+│   ├── features/                 # 业务域聚合（推荐）：auth/workflow/history...
+│   │   ├── auth/
+│   │   │   ├── api.ts
+│   │   │   ├── store.ts          # client-state（zustand）
+│   │   │   ├── types.ts
+│   │   │   └── components/
+│   │   │       └── ProtectedRoute.tsx
+│   │   └── workflow/             # 业务状态（可逐步从 context 收敛到 store）
+│   ├── shared/                   # 跨业务可复用：api client、env、utils
+│   │   ├── api/
+│   │   │   ├── client.ts         # 统一请求封装（错误模型/超时/鉴权）
+│   │   │   └── errors.ts
+│   │   └── config/
+│   │       └── env.ts            # 环境变量统一出口（VITE_*）
+│   ├── pages/                    # 页面（路由级组件）
+│   ├── components/               # UI 组件（shadcn/ui + 业务可复用组件）
+│   ├── hooks/
+│   ├── types/
+│   ├── lib/
+│   └── index.css
+├── .env                          # 本地环境变量（不提交）
+└── .env.example                  # 环境变量模板（可提交）
+```
+
+### 企业级约束（React）
+
+- **Server state**：统一用 `@tanstack/react-query`（请求/缓存/重试），禁止散落的手写缓存。
+- **Client state**：统一用 `zustand`（如 auth/workflow），避免 Context 变成“全局大仓库”。
+- **API 统一出口**：所有请求走 `src/shared/api/client.ts`；错误必须统一成可展示的 `detail`。
+- **环境与代理**：本地开发通过 Vite `server.proxy` 将 `/api` 代理到后端（避免 CORS/端口硬编码）。
+- **路由工程化**：路由级组件 lazy load；关键路由可用 `ProtectedRoute` 做权限壳。
+

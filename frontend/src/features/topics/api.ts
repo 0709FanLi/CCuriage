@@ -1,0 +1,149 @@
+import { request_json } from "@/shared/api/client";
+import type {
+  TopicCategory,
+  TopicCreateRequest,
+  TopicItem,
+  TopicUpdateRequest,
+} from "@/features/topics/types";
+
+type TopicListResponse = {
+  items: Array<{
+    id: number;
+    title: string;
+    category: TopicCategory;
+    tags: string[];
+    is_hot: boolean;
+    is_trending: boolean;
+    link_url?: string | null;
+  }>;
+};
+
+export async function list_topics(args: {
+  category?: TopicCategory;
+  excludeCategory?: TopicCategory;
+  q?: string;
+  isHot?: boolean;
+  isTrending?: boolean;
+  source?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<TopicItem[]> {
+  const params = new URLSearchParams();
+  if (args.category) params.set("category", args.category);
+  if (args.excludeCategory) params.set("excludeCategory", args.excludeCategory);
+  if (args.q) params.set("q", args.q);
+  if (typeof args.isHot === "boolean") params.set("isHot", String(args.isHot));
+  if (typeof args.isTrending === "boolean") params.set("isTrending", String(args.isTrending));
+  if (args.source) params.set("source", args.source);
+  if (typeof args.limit === "number") params.set("limit", String(args.limit));
+  if (typeof args.offset === "number") params.set("offset", String(args.offset));
+
+  const data = await request_json<TopicListResponse>(`/topics?${params.toString()}`);
+  return data.items.map((t) => ({
+    id: String(t.id),
+    title: t.title,
+    category: t.category,
+    tags: t.tags ?? [],
+    isHot: t.is_hot,
+    isTrending: t.is_trending,
+    linkUrl: t.link_url ?? null,
+  }));
+}
+
+export async function create_topic(payload: TopicCreateRequest): Promise<TopicItem> {
+  const data = await request_json<{
+    id: number;
+    title: string;
+    category: TopicCategory;
+    tags: string[];
+    is_hot: boolean;
+    is_trending: boolean;
+    link_url?: string | null;
+  }>("/topics", {
+    method: "POST",
+    body: {
+      title: payload.title,
+      category: payload.category,
+      tags: [],
+      is_trending: Boolean(payload.isTrending),
+      is_hot: false,
+      link_url: null,
+    },
+  });
+
+  return {
+    id: String(data.id),
+    title: data.title,
+    category: data.category,
+    tags: data.tags ?? [],
+    isHot: data.is_hot,
+    isTrending: data.is_trending,
+    linkUrl: data.link_url ?? null,
+  };
+}
+
+export async function create_custom_topic(title: string): Promise<TopicItem> {
+  const trimmed = title.trim();
+  if (!trimmed) {
+    throw new Error("title is required");
+  }
+  const data = await request_json<{
+    id: number;
+    title: string;
+    category: TopicCategory;
+    tags: string[];
+    is_hot: boolean;
+    is_trending: boolean;
+    link_url?: string | null;
+  }>("/topics", {
+    method: "POST",
+    body: {
+      title: trimmed,
+      category: "custom",
+      tags: [],
+      is_trending: false,
+      is_hot: false,
+      link_url: null,
+    },
+  });
+
+  return {
+    id: String(data.id),
+    title: data.title,
+    category: data.category,
+    tags: data.tags ?? [],
+    isHot: data.is_hot,
+    isTrending: data.is_trending,
+    linkUrl: data.link_url ?? null,
+  };
+}
+
+export async function update_topic(topic_id: string, payload: TopicUpdateRequest): Promise<TopicItem> {
+  const data = await request_json<{
+    id: number;
+    title: string;
+    category: TopicCategory;
+    tags: string[];
+    is_hot: boolean;
+    is_trending: boolean;
+    link_url?: string | null;
+  }>(`/topics/${encodeURIComponent(topic_id)}`, {
+    method: "PATCH",
+    body: {
+      title: payload.title,
+      is_trending: Boolean(payload.isTrending),
+      link_url: payload.linkUrl ?? null,
+    },
+  });
+
+  return {
+    id: String(data.id),
+    title: data.title,
+    category: data.category,
+    tags: data.tags ?? [],
+    isHot: data.is_hot,
+    isTrending: data.is_trending,
+    linkUrl: data.link_url ?? null,
+  };
+}
+
