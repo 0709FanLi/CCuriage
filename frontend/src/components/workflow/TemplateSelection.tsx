@@ -17,6 +17,103 @@ const gradients = [
   "from-purple/15 to-primary/25",
 ];
 
+type UseInViewArgs = {
+  root: Element | null;
+  root_margin?: string;
+  threshold?: number;
+};
+
+function use_in_view(ref: React.RefObject<Element | null>, args: UseInViewArgs): boolean {
+  const [in_view, set_in_view] = useState(false);
+
+  useEffect(() => {
+    const target = ref.current;
+    if (!target) return;
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const e = entries[0];
+        set_in_view(Boolean(e?.isIntersecting));
+      },
+      {
+        root: args.root,
+        rootMargin: args.root_margin ?? "300px 0px 300px 0px",
+        threshold: args.threshold ?? 0.25,
+      }
+    );
+
+    obs.observe(target);
+    return () => obs.disconnect();
+  }, [args.root, args.root_margin, args.threshold, ref]);
+
+  return in_view;
+}
+
+function TemplatePreviewMedia(props: {
+  thumbnail: string;
+  sample_video_url?: string;
+  alt: string;
+  root: Element | null;
+}) {
+  const { thumbnail, sample_video_url, alt, root } = props;
+  const media_ref = useRef<HTMLDivElement | null>(null);
+  const video_ref = useRef<HTMLVideoElement | null>(null);
+  const in_view = use_in_view(media_ref, { root });
+  const [ever_activated, set_ever_activated] = useState(false);
+
+  useEffect(() => {
+    if (sample_video_url && in_view) set_ever_activated(true);
+  }, [in_view, sample_video_url]);
+
+  useEffect(() => {
+    const el = video_ref.current;
+    if (!el) return;
+
+    if (in_view) {
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // Autoplay may be blocked in some environments.
+        });
+      }
+      return;
+    }
+
+    el.pause();
+    try {
+      if (el.readyState >= 1) {
+        // Keep the first frame when paused out of view.
+        el.currentTime = 0;
+      }
+    } catch {
+      // ignore seek errors
+    }
+  }, [in_view, ever_activated]);
+
+  return (
+    <div ref={media_ref}>
+      {ever_activated && sample_video_url ? (
+        <video
+          key={sample_video_url}
+          src={sample_video_url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster={thumbnail || undefined}
+          className="block w-full h-auto"
+          ref={video_ref}
+        />
+      ) : thumbnail ? (
+        <img alt={alt} src={thumbnail} className="block w-full h-auto" loading="lazy" />
+      ) : (
+        <div className="w-full min-h-64" />
+      )}
+    </div>
+  );
+}
+
 export const TemplateSelection = () => {
   const { creationType, selectedTopic, setSelectedTemplate, selectedTemplate } = useWorkflow();
   const [selectedForTransition, setSelectedForTransition] = useState<Template | null>(null);
@@ -183,26 +280,12 @@ export const TemplateSelection = () => {
                     gradients[index % gradients.length]
                   )}
                 >
-                  {template.sampleVideoUrl ? (
-                    <video
-                      src={template.sampleVideoUrl}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      className="block w-full h-auto"
-                    />
-                  ) : template.thumbnail ? (
-                    <img
-                      alt={template.name}
-                      src={template.thumbnail}
-                      className="block w-full h-auto"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full min-h-64" />
-                  )}
+                  <TemplatePreviewMedia
+                    thumbnail={template.thumbnail}
+                    sample_video_url={template.sampleVideoUrl}
+                    alt={template.name}
+                    root={scroll_ref.current}
+                  />
 
                   {/* Badges */}
                   <div className="absolute top-3 left-3 flex gap-2">
