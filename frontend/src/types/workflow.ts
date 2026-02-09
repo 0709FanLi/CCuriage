@@ -25,6 +25,8 @@ export interface TaskCard {
   script_prompt?: string;
   script_prompt_loaded?: boolean;
   script_generation_inflight?: boolean;
+  draft_id?: number | null;
+  draft_key?: string | null;
   assets: File[];
   reference_urls: string[];
   aspectRatio: "16:9" | "9:16";

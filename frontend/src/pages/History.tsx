@@ -12,12 +12,12 @@ import { FloatingParticles } from "@/components/ui/FloatingParticles";
 import { GlowingOrb } from "@/components/ui/GlowingOrb";
 import type { CreationHistoryItem } from "@/types/history";
 import { useAuthStore } from "@/features/auth/store";
-import { list_image_history, list_video_history } from "@/features/templated/api";
+import { list_image_history, list_video_drafts, list_video_history } from "@/features/templated/api";
 
 const History = () => {
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"video" | "image">("video");
+  const [activeTab, setActiveTab] = useState<"draft" | "video" | "image">("video");
   const [tabTouched, setTabTouched] = useState(false);
 
   const token = useAuthStore((s) => s.token) ?? "";
@@ -27,6 +27,51 @@ const History = () => {
     enabled: Boolean(token),
     staleTime: 10_000,
   });
+  const draft_query = useQuery({
+    queryKey: ["history-video-drafts", token],
+    queryFn: () => list_video_drafts({ limit: 50, offset: 0, token }),
+    enabled: Boolean(token),
+    staleTime: 10_000,
+  });
+  const draftItems: CreationHistoryItem[] = useMemo(() => {
+    return (draft_query.data ?? []).map((r) => ({
+      id: `draft-${r.id}`,
+      type: "video",
+      topic: {
+        id: `draft-topic-${r.id}`,
+        title: r.topic_title ?? "短视频",
+        category: "video",
+        tags: r.topic_tags ?? [],
+      },
+      template: {
+        id: r.template_id ?? "medeo",
+        name: r.template_name ?? "视频模板",
+        type: "video",
+        thumbnail: r.thumbnail_url ?? "",
+        description: "",
+      },
+      thumbnail: r.thumbnail_url ?? "",
+      title: r.template_name ?? "视频草稿",
+      createdAt: new Date(r.updated_at ?? r.created_at),
+      aspectRatio: (r.aspect_ratio as "16:9" | "9:16") ?? "9:16",
+      model: "medeo",
+      script: r.script ?? "",
+      isDraft: true,
+      draftPayload: {
+        draftKey: r.draft_key ?? null,
+        script: r.script ?? null,
+        aspectRatio: (r.aspect_ratio as "16:9" | "9:16") ?? null,
+        durationSeconds: r.duration_seconds ?? null,
+        assetSources: r.asset_sources ?? null,
+        referenceUrls: r.reference_urls ?? null,
+        topicTags: r.topic_tags ?? null,
+        templateId: r.template_id ?? null,
+        templateName: r.template_name ?? null,
+        thumbnailUrl: r.thumbnail_url ?? null,
+      },
+    }));
+  }, [draft_query.data]);
+
   const videoItems: CreationHistoryItem[] = useMemo(() => {
     return (video_query.data ?? []).map((r) => ({
       id: String(r.id),
@@ -85,8 +130,13 @@ const History = () => {
       setActiveTab("video");
       return;
     }
+    if (draftItems.length > 0) {
+      setActiveTab("draft");
+      return;
+    }
     if (imageItems.length > 0) setActiveTab("image");
   }, [
+    draftItems.length,
     imageItems.length,
     image_query.isLoading,
     tabTouched,
@@ -95,6 +145,31 @@ const History = () => {
   ]);
 
   const handleCardClick = (id: string) => {
+    if (activeTab === "draft") {
+      const draftHit = draftItems.find((x) => x.id === id && x.isDraft);
+      if (draftHit?.draftPayload) {
+        navigate("/video/script", {
+          state: {
+            draft: {
+              draftId: Number(String(draftHit.id).replace("draft-", "")),
+              draftKey: draftHit.draftPayload?.draftKey ?? null,
+              topicTitle: draftHit.topic.title,
+              topicTags: draftHit.draftPayload.topicTags ?? [],
+              templateId: draftHit.draftPayload.templateId,
+              templateName: draftHit.draftPayload.templateName,
+              thumbnailUrl: draftHit.draftPayload.thumbnailUrl,
+              script: draftHit.draftPayload.script ?? "",
+              aspectRatio: draftHit.draftPayload.aspectRatio ?? "9:16",
+              durationSeconds: draftHit.draftPayload.durationSeconds ?? 20,
+              assetSources: draftHit.draftPayload.assetSources ?? [],
+              referenceUrls: draftHit.draftPayload.referenceUrls ?? [],
+            },
+          },
+        });
+        return;
+      }
+      return;
+    }
     if (activeTab === "video") {
       const hit = videoItems.find((x) => x.id === id);
       const url = hit?.outputUrl;
@@ -152,11 +227,17 @@ const History = () => {
                   查看和管理您的所有创作内容
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
                   <div className="text-xs text-muted-foreground mb-1">短视频</div>
                   <div className="text-xl font-semibold text-foreground">
                     {videoItems.length}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
+                  <div className="text-xs text-muted-foreground mb-1">草稿</div>
+                  <div className="text-xl font-semibold text-foreground">
+                    {draftItems.length}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
@@ -189,6 +270,15 @@ const History = () => {
                 </span>
               </TabsTrigger>
               <TabsTrigger
+                value="draft"
+                className="gap-2 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
+                草稿
+                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-background/50">
+                  {draftItems.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger
                 value="image"
                 className="gap-2 rounded-full data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
               >
@@ -213,6 +303,22 @@ const History = () => {
                 </div>
               ) : (
                 <EmptyState type="video" />
+              )}
+            </TabsContent>
+
+            <TabsContent value="draft" className="mt-0">
+              {draftItems.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-center justify-items-center">
+                  {draftItems.map((item) => (
+                    <HistoryCard
+                      key={item.id}
+                      item={item}
+                      onClick={() => handleCardClick(item.id)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState type="draft" />
               )}
             </TabsContent>
 
@@ -241,17 +347,20 @@ const History = () => {
   );
 };
 
-const EmptyState = ({ type }: { type: "video" | "image" }) => (
+const EmptyState = ({ type }: { type: "draft" | "video" | "image" }) => (
   <div className="flex flex-col items-center justify-center py-20 text-center">
     <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-muted/60 to-muted/30 flex items-center justify-center mb-6 shadow-sm border border-border/40">
       {type === "video" ? (
+        <Video className="w-10 h-10 text-muted-foreground" />
+      ) : type === "draft" ? (
         <Video className="w-10 h-10 text-muted-foreground" />
       ) : (
         <Image className="w-10 h-10 text-muted-foreground" />
       )}
     </div>
     <h3 className="text-lg font-semibold text-foreground mb-2">
-      暂无{type === "video" ? "视频" : "图文"}创作记录
+      暂无
+      {type === "video" ? "视频" : type === "draft" ? "草稿" : "图文"}创作记录
     </h3>
     <p className="text-muted-foreground max-w-md">
       开始创作，您的作品将会显示在这里

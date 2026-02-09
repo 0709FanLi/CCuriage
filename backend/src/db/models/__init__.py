@@ -11,6 +11,7 @@ from db.models.hotspot_snapshot import HotspotSnapshot  # noqa: F401
 from db.models.topic import Topic  # noqa: F401
 from db.models.templated_download import TemplatedDownload  # noqa: F401
 from db.models.video_ai_cache import VideoAiCache  # noqa: F401
+from db.models.video_draft import VideoDraft  # noqa: F401
 from db.models.video_download import VideoDownload  # noqa: F401
 from db.models.user import User  # noqa: F401
 

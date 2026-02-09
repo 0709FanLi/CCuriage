@@ -215,7 +215,10 @@ export const ResultPage = (props?: {
         } else if (!cached?.hit?.socialKit) {
           void run_social_kit_from_analysis(historyVideoUrl, cached.hit.analysis);
         }
-        if (forceAudit || !cached?.hit?.auditStatus || cached.hit.auditStatus.compliant === null) {
+        const audit_ready = Boolean(cached?.hit?.auditStatus);
+        const audit_pending = cached?.hit?.auditStatus?.compliant === null;
+        const audit_source_ready = Boolean(historyMeta?.source_url);
+        if (forceAudit || (!audit_ready && audit_source_ready) || audit_pending) {
           const audit_url = historyMeta?.source_url ?? historyVideoUrl;
           void run_video_audit(audit_url, { force: forceAudit });
         }
@@ -627,7 +630,16 @@ export const ResultPage = (props?: {
     return () => {
       cancelled = true;
     };
-  }, [auditForceNonce, creationType, mock_video_url, selectedTemplate?.id, taskCard, token]);
+  }, [
+    auditForceNonce,
+    creationType,
+    historyMeta?.source_url,
+    historyVideoUrl,
+    mock_video_url,
+    selectedTemplate?.id,
+    taskCard,
+    token,
+  ]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);

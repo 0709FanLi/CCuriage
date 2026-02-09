@@ -81,3 +81,56 @@ export type VideoHistoryDetailResponse = {
   data: VideoHistoryItem;
 };
 
+export type CreateVideoDraftRequest = {
+  draft_key?: string | null;
+  topic_title?: string | null;
+  topic_tags?: string[];
+  template_id?: string | null;
+  template_name?: string | null;
+  thumbnail_url?: string | null;
+  script?: string | null;
+  aspect_ratio?: string | null;
+  duration_seconds?: number | null;
+  asset_sources?: string[];
+  reference_urls?: string[];
+};
+
+export type UpdateVideoDraftRequest = {
+  draft_key?: string | null;
+  topic_title?: string | null;
+  topic_tags?: string[] | null;
+  template_id?: string | null;
+  template_name?: string | null;
+  thumbnail_url?: string | null;
+  script?: string | null;
+  aspect_ratio?: string | null;
+  duration_seconds?: number | null;
+  asset_sources?: string[] | null;
+  reference_urls?: string[] | null;
+};
+
+export type VideoDraftItem = {
+  id: number;
+  draft_key?: string | null;
+  topic_title?: string | null;
+  topic_tags?: string[];
+  template_id?: string | null;
+  template_name?: string | null;
+  thumbnail_url?: string | null;
+  script?: string | null;
+  aspect_ratio?: string | null;
+  duration_seconds?: number | null;
+  asset_sources?: string[];
+  reference_urls?: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type VideoDraftListResponse = {
+  code: number;
+  message: string;
+  data: {
+    items: VideoDraftItem[];
+  };
+};
+

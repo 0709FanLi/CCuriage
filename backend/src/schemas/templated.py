@@ -96,3 +96,60 @@ class VideoHistoryListResponse(BaseModel):
 
     items: list[VideoHistoryItem] = Field(default_factory=list)
 
+
+class CreateVideoDraftRequest(BaseModel):
+    """Create a draft after script generation."""
+
+    draft_key: str | None = Field(default=None, description='Client draft key')
+    topic_title: str | None = Field(default=None, description='Topic title for display')
+    topic_tags: list[str] = Field(default_factory=list, description='Topic tags')
+    template_id: str | None = Field(default=None, description='Recipe/template id')
+    template_name: str | None = Field(default=None, description='Recipe/template name')
+    thumbnail_url: str | None = Field(default=None, description='Thumbnail url for history card')
+    script: str | None = Field(default=None, description='Script text')
+    aspect_ratio: str | None = Field(default=None, description='Aspect ratio')
+    duration_seconds: int | None = Field(default=None, description='Script duration seconds')
+    asset_sources: list[str] = Field(default_factory=list, description='Asset source keys')
+    reference_urls: list[str] = Field(default_factory=list, description='Reference urls')
+
+
+class UpdateVideoDraftRequest(BaseModel):
+    """Update a draft by id."""
+
+    draft_key: str | None = None
+    topic_title: str | None = None
+    topic_tags: list[str] | None = None
+    template_id: str | None = None
+    template_name: str | None = None
+    thumbnail_url: str | None = None
+    script: str | None = None
+    aspect_ratio: str | None = None
+    duration_seconds: int | None = None
+    asset_sources: list[str] | None = None
+    reference_urls: list[str] | None = None
+
+
+class VideoDraftItem(BaseModel):
+    """Video draft list item."""
+
+    id: int
+    draft_key: str | None = None
+    topic_title: str | None = None
+    topic_tags: list[str] = Field(default_factory=list)
+    template_id: str | None = None
+    template_name: str | None = None
+    thumbnail_url: str | None = None
+    script: str | None = None
+    aspect_ratio: str | None = None
+    duration_seconds: int | None = None
+    asset_sources: list[str] = Field(default_factory=list)
+    reference_urls: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class VideoDraftListResponse(BaseModel):
+    """Video draft list response."""
+
+    items: list[VideoDraftItem] = Field(default_factory=list)
+

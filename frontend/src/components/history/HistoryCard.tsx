@@ -12,6 +12,7 @@ interface HistoryCardProps {
 
 export const HistoryCard = ({ item, onClick }: HistoryCardProps) => {
   const isVideo = item.type === "video";
+  const isDraft = Boolean(item.isDraft);
 
   return (
     <Card
@@ -46,6 +47,12 @@ export const HistoryCard = ({ item, onClick }: HistoryCardProps) => {
             </>
           )}
         </Badge>
+
+        {isDraft ? (
+          <Badge className="absolute top-3 right-3 bg-primary text-primary-foreground">
+            草稿
+          </Badge>
+        ) : null}
 
         {/* Duration for videos */}
         {isVideo && item.duration && (

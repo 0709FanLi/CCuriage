@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkflow } from "@/context/WorkflowContext";
 import { StepNavigation } from "./StepNavigation";
@@ -26,6 +26,47 @@ export const WorkflowLayout = () => {
   const is_script_generating = Boolean(
     creationType === "video" && currentStep === 3 && taskCard?.script_generation_inflight
   );
+  const refresh_flag_key = "ccuriage_refresh_to_home_v1";
+  const should_block_refresh = useMemo(() => {
+    if (creationType === "video") {
+      if (currentStep === 1 || currentStep === 2) return true;
+      if (currentStep === 3) return !Boolean(taskCard?.script?.trim());
+      return false;
+    }
+    if (creationType === "image") {
+      return currentStep === 1 || currentStep === 2 || currentStep === 3;
+    }
+    return false;
+  }, [creationType, currentStep, taskCard?.script]);
+
+  useEffect(() => {
+    try {
+      const flag = sessionStorage.getItem(refresh_flag_key);
+      if (flag) {
+        sessionStorage.removeItem(refresh_flag_key);
+        resetWorkflow();
+        window.location.replace("/");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [resetWorkflow]);
+
+  useEffect(() => {
+    if (!should_block_refresh) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      try {
+        sessionStorage.setItem(refresh_flag_key, "1");
+      } catch {
+        // ignore
+      }
+      event.preventDefault();
+      event.returnValue = "";
+      return "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [should_block_refresh]);
 
   const require_login_then = (path: string) => {
     if (isLoggedIn) {
