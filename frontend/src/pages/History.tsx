@@ -17,7 +17,7 @@ import { list_image_history, list_video_history } from "@/features/templated/api
 const History = () => {
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"video" | "image">("image");
+  const [activeTab, setActiveTab] = useState<"video" | "image">("video");
   const [tabTouched, setTabTouched] = useState(false);
 
   const token = useAuthStore((s) => s.token) ?? "";
@@ -77,15 +77,15 @@ const History = () => {
     }));
   }, [image_query.data]);
 
-  // UX: prefer image if available; otherwise fallback to video.
+  // UX: default to video; fallback to image if video empty.
   useEffect(() => {
     if (tabTouched) return;
     if (image_query.isLoading && video_query.isLoading) return;
-    if (imageItems.length > 0) {
-      setActiveTab("image");
+    if (videoItems.length > 0) {
+      setActiveTab("video");
       return;
     }
-    if (videoItems.length > 0) setActiveTab("video");
+    if (imageItems.length > 0) setActiveTab("image");
   }, [
     imageItems.length,
     image_query.isLoading,

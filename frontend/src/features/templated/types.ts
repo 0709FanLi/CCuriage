@@ -62,6 +62,7 @@ export type VideoHistoryItem = {
   template_name?: string | null;
   thumbnail_url?: string | null;
   script?: string | null;
+  source_url?: string | null;
   oss_url: string;
   created_at: string;
 };

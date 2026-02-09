@@ -86,6 +86,7 @@ class VideoHistoryItem(BaseModel):
     template_name: str | None = None
     thumbnail_url: str | None = None
     script: str | None = None
+    source_url: str | None = None
     oss_url: str
     created_at: str
 

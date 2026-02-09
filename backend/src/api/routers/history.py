@@ -128,6 +128,7 @@ async def list_video_history(
             template_name=r.template_name,
             thumbnail_url=r.thumbnail_url,
             script=r.script,
+            source_url=r.source_url,
             oss_url=r.oss_url,
             created_at=r.created_at.astimezone(timezone.utc).isoformat(),
         )
@@ -158,6 +159,7 @@ async def get_video_history_detail(
         template_name=r.template_name,
         thumbnail_url=r.thumbnail_url,
         script=r.script,
+        source_url=r.source_url,
         oss_url=r.oss_url,
         created_at=r.created_at.astimezone(timezone.utc).isoformat(),
     )

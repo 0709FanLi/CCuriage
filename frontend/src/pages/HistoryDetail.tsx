@@ -20,7 +20,12 @@ const VideoHistoryResult = ({
   meta,
 }: {
   url: string;
-  meta?: { script?: string | null; topic_title?: string | null; template_name?: string | null };
+  meta?: {
+    script?: string | null;
+    topic_title?: string | null;
+    template_name?: string | null;
+    source_url?: string | null;
+  };
 }) => {
   const { creationType, setCreationType, setCurrentStep } = useWorkflow();
 
@@ -92,6 +97,7 @@ export default function HistoryDetail() {
             script: video_detail_query.data?.script ?? null,
             topic_title: video_detail_query.data?.topic_title ?? null,
             template_name: video_detail_query.data?.template_name ?? null,
+            source_url: video_detail_query.data?.source_url ?? null,
           }}
         />
       </WorkflowProvider>
@@ -107,6 +113,7 @@ export default function HistoryDetail() {
             script: video_detail_query.data?.script ?? null,
             topic_title: video_detail_query.data?.topic_title ?? null,
             template_name: video_detail_query.data?.template_name ?? null,
+            source_url: video_detail_query.data?.source_url ?? null,
           }}
         />
       </WorkflowProvider>

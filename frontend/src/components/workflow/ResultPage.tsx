@@ -1,10 +1,11 @@
 import { useMemo, useState, useEffect, useRef } from "react";
-import { Download, Copy, Check, Clock, Sparkles, Tag, Play, Shield, FileText, RotateCcw, Wand2, Zap, Star, X } from "lucide-react";
+import { Download, Copy, Check, Clock, Sparkles, Tag, Play, Shield, FileText, ArrowLeft, RotateCcw, Wand2, Zap, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useWorkflow } from "@/context/WorkflowContext";
 import { toast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
 import { analyze_video, generate_social_kit, get_video_cache } from "@/features/vl/api";
 import type { AnalyzeVideoResponseData, SocialKitResponseData } from "@/features/vl/types";
@@ -12,7 +13,9 @@ import { create_video_audit_task, get_video_audit_status } from "@/features/audi
 import type { VideoAuditStatusResponseData } from "@/features/audit/types";
 import { create_video_history } from "@/features/templated/api";
 import { env } from "@/shared/config/env";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Logo } from "@/components/Logo";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   medeo_create_render_job,
   medeo_get_render_job,
@@ -24,6 +27,7 @@ type ResultPageHistoryMeta = {
   script?: string | null;
   topic_title?: string | null;
   template_name?: string | null;
+  source_url?: string | null;
 };
 
 export const ResultPage = (props?: {
@@ -51,6 +55,7 @@ export const ResultPage = (props?: {
     props?.historyMeta ??
     (location.state as { historyMeta?: ResultPageHistoryMeta | null } | null)?.historyMeta ??
     null;
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [showScriptDialog, setShowScriptDialog] = useState(false);
@@ -187,20 +192,32 @@ export const ResultPage = (props?: {
         }
       };
       if (historyVideoUrl) {
+        const cache_key_candidates = [
+          historyVideoUrl,
+          historyMeta?.source_url ?? "",
+        ].filter(Boolean);
+        const cached =
+          (await (async () => {
+            for (const u of cache_key_candidates) {
+              const hit = await resolve_cache(u);
+              if (hit) return { hit, url: u };
+            }
+            return null;
+          })()) ?? null;
         setVideoUrl(historyVideoUrl);
         setIsLoading(false);
         setStatusText("完成");
-        const cached = await resolve_cache(historyVideoUrl);
-        if (cached?.analysis) setAnalysisResult(cached.analysis);
-        if (cached?.socialKit) setSocialKit(cached.socialKit);
-        if (cached?.auditStatus) setAuditStatus(cached.auditStatus);
-        if (!cached?.analysis) {
+        if (cached?.hit?.analysis) setAnalysisResult(cached.hit.analysis);
+        if (cached?.hit?.socialKit) setSocialKit(cached.hit.socialKit);
+        if (cached?.hit?.auditStatus) setAuditStatus(cached.hit.auditStatus);
+        if (!cached?.hit?.analysis) {
           void run_video_analysis(historyVideoUrl);
-        } else if (!cached?.socialKit) {
-          void run_social_kit_from_analysis(historyVideoUrl, cached.analysis);
+        } else if (!cached?.hit?.socialKit) {
+          void run_social_kit_from_analysis(historyVideoUrl, cached.hit.analysis);
         }
-        if (forceAudit || !cached?.auditStatus || cached.auditStatus.compliant === null) {
-          void run_video_audit(historyVideoUrl, { force: forceAudit });
+        if (forceAudit || !cached?.hit?.auditStatus || cached.hit.auditStatus.compliant === null) {
+          const audit_url = historyMeta?.source_url ?? historyVideoUrl;
+          void run_video_audit(audit_url, { force: forceAudit });
         }
         return;
       }
@@ -637,6 +654,8 @@ export const ResultPage = (props?: {
     return `${mm}:${ss}`;
   }, [taskCard.duration_seconds]);
 
+  const is_history_mode = Boolean(historyVideoUrl);
+
   const script_text = useMemo(() => {
     const from_task = String(taskCard.script ?? "").trim();
     if (from_task) return from_task;
@@ -644,57 +663,76 @@ export const ResultPage = (props?: {
     return from_history;
   }, [historyMeta?.script, taskCard.script]);
 
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center animate-fade-in">
-        <div className="text-center">
-          <div className="relative w-28 h-28 mx-auto mb-8">
-            <div className="absolute inset-0 rounded-full bg-gradient-to-r from-primary via-accent to-purple animate-spin-slow opacity-40" />
-            <div className="absolute inset-2 rounded-full bg-gradient-to-r from-accent via-purple to-primary animate-spin-slow opacity-50" style={{ animationDirection: 'reverse' }} />
-            <div className="absolute inset-4 rounded-full bg-card flex items-center justify-center shadow-2xl">
-              <Wand2 className="w-10 h-10 text-primary animate-pulse" />
+  return (
+    <div className={cn("h-full flex flex-col animate-fade-in", is_history_mode ? "pt-20" : "")}>
+      {is_history_mode ? (
+        <header className="fixed top-0 left-0 right-0 z-50 bg-background/60 backdrop-blur-xl border-b border-border/30">
+          <div className="container mx-auto px-6 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-xl hover:bg-muted/50"
+                onClick={() => navigate("/history")}
+                aria-label="返回创作历史"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <Logo size="sm" onClick={() => navigate("/")} className="cursor-pointer" />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-muted-foreground">AI驱动</span>
+              <UserAvatar size="sm" />
             </div>
           </div>
-          <h3 className="text-2xl font-bold mb-3">
-            <span className="text-gradient">AI 创作中</span>
-          </h3>
-          <p className="text-muted-foreground">
-            {creationType === "video" ? status_text : "正在生成您的图文内容"}
-          </p>
-          <div className="flex justify-center gap-2 mt-6">
-            {[0, 1, 2, 3, 4].map((i) => (
+        </header>
+      ) : null}
+
+      {isLoading ? (
+        <div className="h-full flex items-center justify-center animate-fade-in">
+          <div className="text-center">
+            <div className="relative w-28 h-28 mx-auto mb-8">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-primary via-accent to-purple animate-spin-slow opacity-40" />
               <div
-                key={i}
-                className="w-2.5 h-2.5 rounded-full bg-primary"
-                style={{ animation: `pulse 1.5s ease-in-out ${i * 0.2}s infinite` }}
+                className="absolute inset-2 rounded-full bg-gradient-to-r from-accent via-purple to-primary animate-spin-slow opacity-50"
+                style={{ animationDirection: "reverse" }}
               />
-            ))}
+              <div className="absolute inset-4 rounded-full bg-card flex items-center justify-center shadow-2xl">
+                <Wand2 className="w-10 h-10 text-primary animate-pulse" />
+              </div>
+            </div>
+            <h3 className="text-2xl font-bold mb-3">
+              <span className="text-gradient">AI 创作中</span>
+            </h3>
+            <p className="text-muted-foreground">
+              {creationType === "video" ? status_text : "正在生成您的图文内容"}
+            </p>
+            <div className="flex justify-center gap-2 mt-6">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="w-2.5 h-2.5 rounded-full bg-primary"
+                  style={{ animation: `pulse 1.5s ease-in-out ${i * 0.2}s infinite` }}
+                />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  if (creationType === "video" && maintenanceMessage) {
-    return (
-      <div className="h-full flex items-center justify-center animate-fade-in">
-        <div className="text-center max-w-lg px-6">
-          <h3 className="text-2xl font-bold mb-3">{maintenanceMessage}</h3>
-          <p className="text-muted-foreground">
-            视频创作失败，请稍后再试。
-          </p>
-          <div className="mt-6 flex justify-center">
-            <Button variant="outline" onClick={resetWorkflow}>
-              返回重新开始
-            </Button>
+      ) : creationType === "video" && maintenanceMessage ? (
+        <div className="h-full flex items-center justify-center animate-fade-in">
+          <div className="text-center max-w-lg px-6">
+            <h3 className="text-2xl font-bold mb-3">{maintenanceMessage}</h3>
+            <p className="text-muted-foreground">视频创作失败，请稍后再试。</p>
+            <div className="mt-6 flex justify-center">
+              <Button variant="outline" onClick={resetWorkflow}>
+                返回重新开始
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="h-full flex flex-col animate-fade-in p-4 md:p-5">
+      ) : (
+        <div className="h-full flex flex-col p-4 md:p-5">
       {/* Top Bar - Compact */}
       <div className="flex-shrink-0 mb-5 rounded-xl border border-border/40 bg-gradient-to-r from-card/80 via-card/60 to-card/80 backdrop-blur-md shadow-lg hover:shadow-xl transition-shadow p-3 md:p-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -1136,6 +1174,8 @@ export const ResultPage = (props?: {
           </div>
         </DialogContent>
       </Dialog>
+        </div>
+      )}
     </div>
   );
 };
