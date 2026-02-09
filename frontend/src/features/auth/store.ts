@@ -1,18 +1,26 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { login_user, register_user, send_email_code } from "@/features/auth/api";
-import type { AuthTokenResponse, LoginRequest, RegisterRequest, User } from "@/features/auth/types";
+import { login_user, register_user, reset_password, send_email_code } from "@/features/auth/api";
+import type {
+  AuthTokenResponse,
+  LoginRequest,
+  RegisterRequest,
+  ResetPasswordRequest,
+  User,
+} from "@/features/auth/types";
 
 type AuthState = {
   user: User | null;
   token: string | null;
   isLoading: boolean;
   isSendingCode: boolean;
+  isResetting: boolean;
   sendEmailCode: (args: { email: string; purpose?: string }) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<AuthTokenResponse>;
   login: (payload: LoginRequest) => Promise<AuthTokenResponse>;
-  logout: () => void;
+  resetPassword: (payload: ResetPasswordRequest) => Promise<void>;
+  logout: (options?: { redirect?: boolean }) => void;
 };
 
 export const useAuthStore = create<AuthState>()(
@@ -22,6 +30,7 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       isLoading: false,
       isSendingCode: false,
+      isResetting: false,
       async sendEmailCode(args) {
         set({ isSendingCode: true });
         try {
@@ -50,8 +59,21 @@ export const useAuthStore = create<AuthState>()(
           set({ isLoading: false });
         }
       },
-      logout() {
+      async resetPassword(payload) {
+        set({ isResetting: true });
+        try {
+          await reset_password(payload);
+        } finally {
+          set({ isResetting: false });
+        }
+      },
+      logout(options) {
         set({ user: null, token: null });
+        if (options?.redirect) {
+          if (typeof window !== "undefined") {
+            window.location.href = "/";
+          }
+        }
       },
     }),
     {

@@ -106,9 +106,8 @@ export const UserAvatar = ({
               className="mx-1 rounded-lg px-3 py-2 text-destructive focus:text-destructive hover:bg-destructive/10"
               data-testid="menu-logout"
               onClick={() => {
-                logout();
+                logout({ redirect: true });
                 toast.success("已退出登录");
-                navigate("/");
               }}
             >
               <LogOut className="mr-2 h-4 w-4" />

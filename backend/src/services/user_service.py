@@ -71,3 +71,34 @@ class UserService:
         token = create_access_token(subject=str(user.id))
         return token, user
 
+    async def reset_password(
+        self,
+        session: AsyncSession,
+        *,
+        email: str,
+        password: str,
+    ) -> User:
+        """Reset user password by email.
+
+        Args:
+            session: Async SQLAlchemy session.
+            email: User email.
+            password: New plaintext password.
+
+        Raises:
+            ValidationError: If user not found.
+
+        Returns:
+            User: Updated user.
+        """
+
+        user = await self._user_repository.get_by_email(session=session, email=email)
+        if user is None:
+            raise ValidationError('该邮箱未注册')
+
+        user.password_hash = hash_password(password)
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+

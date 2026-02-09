@@ -15,7 +15,13 @@ import { get_image_history_detail, get_video_history_detail } from "@/features/t
 import { WorkflowProvider, useWorkflow } from "@/context/WorkflowContext";
 import { ResultPage } from "@/components/workflow/ResultPage";
 
-const VideoHistoryResult = ({ url }: { url: string }) => {
+const VideoHistoryResult = ({
+  url,
+  meta,
+}: {
+  url: string;
+  meta?: { script?: string | null; topic_title?: string | null; template_name?: string | null };
+}) => {
   const { creationType, setCreationType, setCurrentStep } = useWorkflow();
 
   useEffect(() => {
@@ -26,7 +32,7 @@ const VideoHistoryResult = ({ url }: { url: string }) => {
     setCurrentStep(4);
   }, [setCurrentStep]);
 
-  return <ResultPage historyVideoUrlOverride={url} />;
+  return <ResultPage historyVideoUrlOverride={url} historyMeta={meta ?? null} />;
 };
 
 export default function HistoryDetail() {
@@ -50,7 +56,7 @@ export default function HistoryDetail() {
   const video_detail_query = useQuery({
     queryKey: ["history-video-detail", record_id],
     queryFn: () => get_video_history_detail({ id: record_id!, token }),
-    enabled: Boolean(token) && record_id !== null && !historyVideoUrl,
+    enabled: Boolean(token) && record_id !== null,
     staleTime: 10_000,
     retry: false,
   });
@@ -80,7 +86,14 @@ export default function HistoryDetail() {
   if (historyVideoUrl) {
     return (
       <WorkflowProvider>
-        <VideoHistoryResult url={historyVideoUrl} />
+        <VideoHistoryResult
+          url={historyVideoUrl}
+          meta={{
+            script: video_detail_query.data?.script ?? null,
+            topic_title: video_detail_query.data?.topic_title ?? null,
+            template_name: video_detail_query.data?.template_name ?? null,
+          }}
+        />
       </WorkflowProvider>
     );
   }
@@ -88,7 +101,14 @@ export default function HistoryDetail() {
   if (video_detail_query.data?.oss_url) {
     return (
       <WorkflowProvider>
-        <VideoHistoryResult url={video_detail_query.data.oss_url} />
+        <VideoHistoryResult
+          url={video_detail_query.data.oss_url}
+          meta={{
+            script: video_detail_query.data?.script ?? null,
+            topic_title: video_detail_query.data?.topic_title ?? null,
+            template_name: video_detail_query.data?.template_name ?? null,
+          }}
+        />
       </WorkflowProvider>
     );
   }

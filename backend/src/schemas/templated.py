@@ -67,6 +67,7 @@ class CreateVideoHistoryRequest(BaseModel):
     template_id: str | None = Field(default=None, description='Recipe/template id')
     template_name: str | None = Field(default=None, description='Recipe/template name')
     thumbnail_url: str | None = Field(default=None, description='Thumbnail url for history card')
+    script: str | None = Field(default=None, description='Script text for history detail')
 
 
 class CreateVideoHistoryResponse(BaseModel):
@@ -84,6 +85,7 @@ class VideoHistoryItem(BaseModel):
     template_id: str | None = None
     template_name: str | None = None
     thumbnail_url: str | None = None
+    script: str | None = None
     oss_url: str
     created_at: str
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 from db.models.video_ai_cache import VideoAiCache
 
@@ -39,13 +40,29 @@ class VideoAiCacheRepository:
                 row.audit_status_json = audit_status_json
             await session.flush()
             return row
-        row = VideoAiCache(
-            video_url=video_url,
-            analysis_json=analysis_json,
-            social_kit_json=social_kit_json,
-            audit_task_id=audit_task_id,
-            audit_status_json=audit_status_json,
-        )
-        session.add(row)
-        await session.flush()
-        return row
+        try:
+            row = VideoAiCache(
+                video_url=video_url,
+                analysis_json=analysis_json,
+                social_kit_json=social_kit_json,
+                audit_task_id=audit_task_id,
+                audit_status_json=audit_status_json,
+            )
+            session.add(row)
+            await session.flush()
+            return row
+        except IntegrityError:
+            await session.rollback()
+            row = await self.get_by_url(session=session, video_url=video_url)
+            if not row:
+                raise
+            if analysis_json is not None:
+                row.analysis_json = analysis_json
+            if social_kit_json is not None:
+                row.social_kit_json = social_kit_json
+            if audit_task_id is not None:
+                row.audit_task_id = audit_task_id
+            if audit_status_json is not None:
+                row.audit_status_json = audit_status_json
+            await session.flush()
+            return row

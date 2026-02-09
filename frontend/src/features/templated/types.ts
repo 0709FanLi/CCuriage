@@ -43,6 +43,7 @@ export type CreateVideoHistoryRequest = {
   template_id?: string | null;
   template_name?: string | null;
   thumbnail_url?: string | null;
+  script?: string | null;
 };
 
 export type CreateVideoHistoryResponse = {
@@ -60,6 +61,7 @@ export type VideoHistoryItem = {
   template_id?: string | null;
   template_name?: string | null;
   thumbnail_url?: string | null;
+  script?: string | null;
   oss_url: string;
   created_at: string;
 };

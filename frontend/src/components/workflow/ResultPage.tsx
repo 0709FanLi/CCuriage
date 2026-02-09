@@ -20,7 +20,16 @@ import {
   medeo_last_task_status,
 } from "@/features/medeo/api";
 
-export const ResultPage = (props?: { historyVideoUrlOverride?: string | null }) => {
+type ResultPageHistoryMeta = {
+  script?: string | null;
+  topic_title?: string | null;
+  template_name?: string | null;
+};
+
+export const ResultPage = (props?: {
+  historyVideoUrlOverride?: string | null;
+  historyMeta?: ResultPageHistoryMeta | null;
+}) => {
   const {
     selectedTopic,
     selectedTemplate,
@@ -37,6 +46,10 @@ export const ResultPage = (props?: { historyVideoUrlOverride?: string | null }) 
   const historyVideoUrl =
     props?.historyVideoUrlOverride ??
     (location.state as { historyVideoUrl?: string | null } | null)?.historyVideoUrl ??
+    null;
+  const historyMeta =
+    props?.historyMeta ??
+    (location.state as { historyMeta?: ResultPageHistoryMeta | null } | null)?.historyMeta ??
     null;
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -396,6 +409,7 @@ export const ResultPage = (props?: { historyVideoUrlOverride?: string | null }) 
               template_id: selectedTemplate?.id ?? null,
               template_name: selectedTemplate?.name ?? null,
               thumbnail_url: selectedTemplate?.thumbnail ?? null,
+              script: taskCard.script ?? null,
             },
           });
           return created.oss_url ?? null;
@@ -622,6 +636,13 @@ export const ResultPage = (props?: { historyVideoUrlOverride?: string | null }) 
     const ss = String(total % 60).padStart(2, "0");
     return `${mm}:${ss}`;
   }, [taskCard.duration_seconds]);
+
+  const script_text = useMemo(() => {
+    const from_task = String(taskCard.script ?? "").trim();
+    if (from_task) return from_task;
+    const from_history = String(historyMeta?.script ?? "").trim();
+    return from_history;
+  }, [historyMeta?.script, taskCard.script]);
 
   if (isLoading) {
     return (
@@ -932,19 +953,20 @@ export const ResultPage = (props?: { historyVideoUrlOverride?: string | null }) 
           </DialogHeader>
           <div className="mt-4 p-6 rounded-xl bg-muted/30 overflow-y-auto max-h-[50vh]">
             <pre className="whitespace-pre-wrap text-sm leading-relaxed font-sans">
-              {taskCard.script}
+              {script_text || "（暂无脚本）"}
             </pre>
           </div>
           <div className="flex items-center justify-between mt-4 pt-4 border-t">
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <span>选题：{selectedTopic?.title}</span>
-              <span>模板：{selectedTemplate?.name}</span>
+              <span>选题：{selectedTopic?.title ?? historyMeta?.topic_title ?? "未记录"}</span>
+              <span>模板：{selectedTemplate?.name ?? historyMeta?.template_name ?? "未记录"}</span>
             </div>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleCopy(taskCard.script)}
+              onClick={() => handleCopy(script_text)}
               className="gap-2"
+              disabled={!script_text}
             >
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               复制脚本

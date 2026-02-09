@@ -30,6 +30,7 @@ class VideoDownloadService:
         template_id: str | None,
         template_name: str | None,
         thumbnail_url: str | None,
+        script: str | None,
         source_url: str,
         metadata: dict[str, Any] | None = None,
     ) -> int:
@@ -83,6 +84,7 @@ class VideoDownloadService:
             template_id=template_id,
             template_name=template_name,
             thumbnail_url=thumbnail_url,
+            script=script,
             source_url=source_url,
             oss_object_key=str(uploaded['object_key']),
             oss_url=str(uploaded['url']),

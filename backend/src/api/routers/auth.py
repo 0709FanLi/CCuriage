@@ -14,7 +14,9 @@ from schemas.auth import (
     EmailCodeRequest,
     EmailCodeResponse,
     LoginRequest,
+    PasswordResetResponse,
     RegisterRequest,
+    ResetPasswordRequest,
 )
 from schemas.user import UserPublic
 from services.email_otp_service import EmailOtpError, email_otp_service
@@ -136,4 +138,30 @@ async def login(
         access_token=token,
         user=UserPublic(id=user.id, email=user.email, is_admin=user.is_admin),
     )
+
+
+@router.post('/password/reset', response_model=PasswordResetResponse)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    session: AsyncSession = Depends(get_db_session),
+) -> PasswordResetResponse:
+    """Reset user password with email verification code."""
+
+    try:
+        await email_otp_service.verify_and_consume(
+            session=session,
+            email=str(payload.email),
+            purpose=payload.purpose,
+            code=payload.email_code,
+        )
+    except EmailOtpError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    await _user_service.reset_password(
+        session=session,
+        email=str(payload.email),
+        password=payload.password,
+    )
+    logger.info('password reset email=%s', payload.email)
+    return PasswordResetResponse(message='密码已重置')
 

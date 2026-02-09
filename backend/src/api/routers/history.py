@@ -95,6 +95,7 @@ async def create_video_history(
         template_id=payload.template_id,
         template_name=payload.template_name,
         thumbnail_url=payload.thumbnail_url,
+        script=payload.script,
         source_url=payload.video_url,
     )
     row = await video_download_service.get_user_video(
@@ -126,6 +127,7 @@ async def list_video_history(
             template_id=r.template_id,
             template_name=r.template_name,
             thumbnail_url=r.thumbnail_url,
+            script=r.script,
             oss_url=r.oss_url,
             created_at=r.created_at.astimezone(timezone.utc).isoformat(),
         )
@@ -155,6 +157,7 @@ async def get_video_history_detail(
         template_id=r.template_id,
         template_name=r.template_name,
         thumbnail_url=r.thumbnail_url,
+        script=r.script,
         oss_url=r.oss_url,
         created_at=r.created_at.astimezone(timezone.utc).isoformat(),
     )

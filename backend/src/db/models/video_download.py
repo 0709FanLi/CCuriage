@@ -22,6 +22,7 @@ class VideoDownload(Base):
     template_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     template_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     thumbnail_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    script: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     source_url: Mapped[str] = mapped_column(Text, nullable=False)
     oss_object_key: Mapped[str] = mapped_column(String(512), nullable=False)
