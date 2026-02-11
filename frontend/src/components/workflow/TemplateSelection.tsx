@@ -165,7 +165,7 @@ export const TemplateSelection = () => {
         open={Boolean(recipePreview)}
         onOpenChange={(open) => (!open ? setRecipePreview(null) : null)}
       >
-        <DialogContent className="max-w-none w-[min(1200px,96vw)] h-[min(80vh,720px)] p-0 overflow-hidden bg-background/95 backdrop-blur-xl border-border/50">
+        <DialogContent style={{ backgroundColor: "#ffffff" }} className="max-w-none w-[min(1200px,96vw)] h-[min(80vh,720px)] p-0 overflow-hidden backdrop-blur-xl border-border/50">
           {recipePreview ? (
             <div className="grid h-full min-h-0 gap-0 md:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
               <div className="bg-white flex h-full min-h-0 items-center justify-center p-3 md:p-4">
