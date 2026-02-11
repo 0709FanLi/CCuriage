@@ -5,7 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth_dependencies import get_current_user, get_optional_user
 from api.dependencies import get_db_session
+from db.models.user import User
 from db.repositories.topic_repository import UNSET
 from schemas.topic import TopicCreate, TopicListResponse, TopicPublic, TopicUpdate
 from services.topic_service import TopicService
@@ -25,6 +27,7 @@ async def list_topics(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_db_session),
+    user: User | None = Depends(get_optional_user),
 ) -> TopicListResponse:
     """List topics (supports category/search filters)."""
 
@@ -36,6 +39,7 @@ async def list_topics(
         is_hot=is_hot,
         is_trending=is_trending,
         source=source,
+        user_id=int(user.id) if user else None,
         limit=limit,
         offset=offset,
     )
@@ -58,6 +62,7 @@ async def list_topics(
 @router.post('', response_model=TopicPublic)
 async def create_topic(
     payload: TopicCreate,
+    user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> TopicPublic:
     """Create a topic."""
@@ -71,6 +76,7 @@ async def create_topic(
         is_trending=payload.is_trending,
         source='user',
         source_ref=payload.link_url,
+        user_id=int(user.id),
     )
     await session.commit()
     return TopicPublic(

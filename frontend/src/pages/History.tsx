@@ -180,6 +180,10 @@ const History = () => {
         return;
       }
     }
+    if (activeTab === "image") {
+      navigate(`/history/${id}`, { state: { historyType: "image" } });
+      return;
+    }
     navigate(`/history/${id}`);
   };
 
@@ -255,7 +259,7 @@ const History = () => {
             value={activeTab}
             onValueChange={(v) => {
               setTabTouched(true);
-              setActiveTab(v as "video" | "image");
+              setActiveTab(v as "video" | "image" | "draft");
             }}
           >
             <TabsList className="mb-8 bg-background/70 border border-border/50 shadow-sm rounded-full px-1 py-1 backdrop-blur">

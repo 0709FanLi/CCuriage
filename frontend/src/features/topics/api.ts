@@ -27,6 +27,7 @@ export async function list_topics(args: {
   source?: string;
   limit?: number;
   offset?: number;
+  token?: string;
 }): Promise<TopicItem[]> {
   const params = new URLSearchParams();
   if (args.category) params.set("category", args.category);
@@ -38,7 +39,9 @@ export async function list_topics(args: {
   if (typeof args.limit === "number") params.set("limit", String(args.limit));
   if (typeof args.offset === "number") params.set("offset", String(args.offset));
 
-  const data = await request_json<TopicListResponse>(`/topics?${params.toString()}`);
+  const data = await request_json<TopicListResponse>(`/topics?${params.toString()}`, {
+    token: args.token,
+  });
   return data.items.map((t) => ({
     id: String(t.id),
     title: t.title,
@@ -50,7 +53,7 @@ export async function list_topics(args: {
   }));
 }
 
-export async function create_topic(payload: TopicCreateRequest): Promise<TopicItem> {
+export async function create_topic(args: { payload: TopicCreateRequest; token?: string }): Promise<TopicItem> {
   const data = await request_json<{
     id: number;
     title: string;
@@ -61,11 +64,12 @@ export async function create_topic(payload: TopicCreateRequest): Promise<TopicIt
     link_url?: string | null;
   }>("/topics", {
     method: "POST",
+    token: args.token,
     body: {
-      title: payload.title,
-      category: payload.category,
+      title: args.payload.title,
+      category: args.payload.category,
       tags: [],
-      is_trending: Boolean(payload.isTrending),
+      is_trending: Boolean(args.payload.isTrending),
       is_hot: false,
       link_url: null,
     },
@@ -82,8 +86,8 @@ export async function create_topic(payload: TopicCreateRequest): Promise<TopicIt
   };
 }
 
-export async function create_custom_topic(title: string): Promise<TopicItem> {
-  const trimmed = title.trim();
+export async function create_custom_topic(args: { title: string; token?: string }): Promise<TopicItem> {
+  const trimmed = args.title.trim();
   if (!trimmed) {
     throw new Error("title is required");
   }
@@ -97,6 +101,7 @@ export async function create_custom_topic(title: string): Promise<TopicItem> {
     link_url?: string | null;
   }>("/topics", {
     method: "POST",
+    token: args.token,
     body: {
       title: trimmed,
       category: "custom",

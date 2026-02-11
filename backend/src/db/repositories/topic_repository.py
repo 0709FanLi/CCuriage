@@ -24,6 +24,7 @@ class TopicRepository:
         is_hot: bool | None = None,
         is_trending: bool | None = None,
         source: str | None = None,
+        user_id: int | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Topic]:
@@ -34,6 +35,17 @@ class TopicRepository:
 
         if category:
             conditions.append(Topic.category == category)
+        if category == "custom":
+            if user_id is None:
+                conditions.append(Topic.id == -1)
+            else:
+                conditions.append(Topic.user_id == user_id)
+        elif user_id is None:
+            conditions.append(Topic.category != "custom")
+        else:
+            conditions.append(
+                (Topic.category != "custom") | (Topic.user_id == user_id)
+            )
         if exclude_category:
             conditions.append(Topic.category != exclude_category)
         if query:
@@ -64,10 +76,12 @@ class TopicRepository:
         is_trending: bool = False,
         source: str | None = None,
         source_ref: str | None = None,
+        user_id: int | None = None,
     ) -> Topic:
         """Create a topic."""
 
         topic = Topic(
+            user_id=user_id,
             title=title,
             category=category,
             tags=tags or [],

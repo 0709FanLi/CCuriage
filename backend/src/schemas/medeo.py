@@ -31,8 +31,10 @@ class MedeoRecipe(BaseModel):
     description: str | None = None
     thumb_storage_key: str | None = None
     video_storage_key: str | None = None
+    highlight_video_storage_key: str | None = None
     thumb_url: str | None = None
     video_url: str | None = None
+    highlight_video_url: str | None = None
     user_prompt: str | None = None
     video_settings: MedeoVideoSettings | None = None
     seq_num: int | None = None

@@ -63,6 +63,7 @@ export const ResultPage = (props?: {
   const [video_url, setVideoUrl] = useState<string | null>(null);
   const [status_text, setStatusText] = useState<string>("准备中...");
   const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
+  const [resumeNonce, setResumeNonce] = useState(0);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeVideoResponseData | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
@@ -360,16 +361,13 @@ export const ResultPage = (props?: {
 
         let op_record_id = persisted_op_record_id || null;
         if (!op_record_id && persisted_chat_session_id) {
-          // Poll for op_record_id from chat session
-          for (let i = 0; i < 120; i += 1) {
+          // Poll for op_record_id from chat session (up to 30 minutes)
+          for (let i = 0; i < 900; i += 1) {
             if (cancelled) return true;
             const st = await medeo_last_task_status({
               token,
               chat_session_id: persisted_chat_session_id,
             });
-            if (st.status === "completed" && !st.video_draft_op_record_id) {
-              throw new Error("Medeo 返回 completed 但未提供渲染记录 ID");
-            }
             if (st.video_draft_op_record_id) {
               op_record_id = st.video_draft_op_record_id;
               break;
@@ -392,7 +390,7 @@ export const ResultPage = (props?: {
         }
 
         setStatusText("渲染中（恢复任务）...");
-        for (let i = 0; i < 180; i += 1) {
+        for (let i = 0; i < 900; i += 1) {
           if (cancelled) return true;
           const rj = await medeo_get_render_job({ token, video_draft_op_record_id: op_record_id });
           const full = rj.result?.full_url ?? rj.result?.url ?? null;
@@ -527,19 +525,9 @@ export const ResultPage = (props?: {
 
         setStatusText("生成中（轮询任务状态）...");
         let op_record_id: string | null = null;
-        for (let i = 0; i < 120; i += 1) {
+        for (let i = 0; i < 900; i += 1) {
           if (cancelled) return;
           const st = await medeo_last_task_status({ token, chat_session_id: init.chat_session_id });
-          if (st.status === "completed" && !st.video_draft_op_record_id) {
-            const dbg = st.debug;
-            throw new Error(
-              `Medeo 返回 completed 但未提供渲染记录 ID（video_draft_op_record_id）。` +
-                `可能原因：账号/Key 无生成权限、额度不足、或 Medeo 侧未下发任务。` +
-                (dbg
-                  ? ` debug(todo_list_count=${dbg.todo_list_count}, script_len=${dbg.script_content_length})`
-                  : "")
-            );
-          }
           if (st.video_draft_op_record_id) {
             op_record_id = st.video_draft_op_record_id;
             break;
@@ -572,7 +560,7 @@ export const ResultPage = (props?: {
         });
 
         setStatusText("渲染中（轮询渲染结果）...");
-        for (let i = 0; i < 180; i += 1) {
+        for (let i = 0; i < 900; i += 1) {
           if (cancelled) return;
           const rj = await medeo_get_render_job({ token, video_draft_op_record_id: op_record_id });
           const full = rj.result?.full_url ?? rj.result?.url ?? null;
@@ -619,8 +607,14 @@ export const ResultPage = (props?: {
         throw new Error("渲染超时");
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e ?? "生成失败");
-        setMaintenanceMessage("正在维护中");
-        toast({ title: "正在维护中", description: "视频创作失败，请稍后再试" });
+        const is_timeout = msg.includes("渲染超时");
+        if (is_timeout) {
+          setMaintenanceMessage("渲染时间较长");
+          toast({ title: "渲染时间较长", description: "可稍后继续查询结果" });
+        } else {
+          setMaintenanceMessage("正在维护中");
+          toast({ title: "正在维护中", description: "视频创作失败，请稍后再试" });
+        }
         setIsLoading(false);
         setStatusText("失败");
       }
@@ -639,6 +633,7 @@ export const ResultPage = (props?: {
     selectedTemplate?.id,
     taskCard,
     token,
+    resumeNonce,
   ]);
 
   const handleCopy = (text: string) => {
@@ -735,8 +730,23 @@ export const ResultPage = (props?: {
         <div className="h-full flex items-center justify-center animate-fade-in">
           <div className="text-center max-w-lg px-6">
             <h3 className="text-2xl font-bold mb-3">{maintenanceMessage}</h3>
-            <p className="text-muted-foreground">视频创作失败，请稍后再试。</p>
-            <div className="mt-6 flex justify-center">
+            <p className="text-muted-foreground">
+              {maintenanceMessage === "渲染时间较长"
+                ? "渲染任务仍在后台处理，可稍后继续查询。"
+                : "视频创作失败，请稍后再试。"}
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              {maintenanceMessage === "渲染时间较长" ? (
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    setMaintenanceMessage(null);
+                    setResumeNonce((prev) => prev + 1);
+                  }}
+                >
+                  继续查询
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={resetWorkflow}>
                 返回重新开始
               </Button>

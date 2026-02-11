@@ -4,6 +4,7 @@ export type MedeoRecipe = {
   description?: string | null;
   thumb_url?: string | null;
   video_url?: string | null;
+  highlight_video_url?: string | null;
   user_prompt?: string | null;
   label?: string | null;
   status?: string | null;

@@ -25,6 +25,7 @@ class TopicService:
         is_hot: bool | None = None,
         is_trending: bool | None = None,
         source: str | None = None,
+        user_id: int | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Topic]:
@@ -38,6 +39,7 @@ class TopicService:
             is_hot=is_hot,
             is_trending=is_trending,
             source=source,
+            user_id=user_id,
             limit=limit,
             offset=offset,
         )
@@ -53,6 +55,7 @@ class TopicService:
         is_trending: bool = False,
         source: str | None = None,
         source_ref: str | None = None,
+        user_id: int | None = None,
     ) -> Topic:
         """Create a topic."""
 
@@ -65,6 +68,7 @@ class TopicService:
             is_trending=is_trending,
             source=source,
             source_ref=source_ref,
+            user_id=user_id,
         )
 
     async def update_topic(

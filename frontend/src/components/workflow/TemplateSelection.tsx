@@ -7,6 +7,8 @@ import { SelectionTransition } from "@/components/ui/SelectionTransition";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { list_medeo_recipes_page } from "@/features/medeo/api";
 import { useNavigate } from "react-router-dom";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 const gradients = [
   "from-primary/20 via-accent/10 to-purple/20",
@@ -17,95 +19,14 @@ const gradients = [
   "from-purple/15 to-primary/25",
 ];
 
-type UseInViewArgs = {
-  root: Element | null;
-  root_margin?: string;
-  threshold?: number;
-};
-
-function use_in_view(ref: React.RefObject<Element | null>, args: UseInViewArgs): boolean {
-  const [in_view, set_in_view] = useState(false);
-
-  useEffect(() => {
-    const target = ref.current;
-    if (!target) return;
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const e = entries[0];
-        set_in_view(Boolean(e?.isIntersecting));
-      },
-      {
-        root: args.root,
-        rootMargin: args.root_margin ?? "300px 0px 300px 0px",
-        threshold: args.threshold ?? 0.25,
-      }
-    );
-
-    obs.observe(target);
-    return () => obs.disconnect();
-  }, [args.root, args.root_margin, args.threshold, ref]);
-
-  return in_view;
-}
-
 function TemplatePreviewMedia(props: {
   thumbnail: string;
-  sample_video_url?: string;
   alt: string;
-  root: Element | null;
 }) {
-  const { thumbnail, sample_video_url, alt, root } = props;
-  const media_ref = useRef<HTMLDivElement | null>(null);
-  const video_ref = useRef<HTMLVideoElement | null>(null);
-  const in_view = use_in_view(media_ref, { root });
-  const [ever_activated, set_ever_activated] = useState(false);
-
-  useEffect(() => {
-    if (sample_video_url && in_view) set_ever_activated(true);
-  }, [in_view, sample_video_url]);
-
-  useEffect(() => {
-    const el = video_ref.current;
-    if (!el) return;
-
-    if (in_view) {
-      const p = el.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          // Autoplay may be blocked in some environments.
-        });
-      }
-      return;
-    }
-
-    el.pause();
-    try {
-      if (el.readyState >= 1) {
-        // Keep the first frame when paused out of view.
-        el.currentTime = 0;
-      }
-    } catch {
-      // ignore seek errors
-    }
-  }, [in_view, ever_activated]);
-
+  const { thumbnail, alt } = props;
   return (
-    <div ref={media_ref}>
-      {ever_activated && sample_video_url ? (
-        <video
-          key={sample_video_url}
-          src={sample_video_url}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster={thumbnail || undefined}
-          className="block w-full h-auto"
-          ref={video_ref}
-        />
-      ) : thumbnail ? (
+    <div>
+      {thumbnail ? (
         <img alt={alt} src={thumbnail} className="block w-full h-auto" loading="lazy" />
       ) : (
         <div className="w-full min-h-64" />
@@ -114,12 +35,26 @@ function TemplatePreviewMedia(props: {
   );
 }
 
+type TemplateCard = Template & {
+  videoUrl?: string;
+  highlightVideoUrl?: string;
+  isFree?: boolean;
+  isNew?: boolean;
+  description?: string;
+  userPrompt?: string;
+  label?: string;
+};
+
 export const TemplateSelection = () => {
   const { creationType, selectedTopic, setSelectedTemplate, selectedTemplate } = useWorkflow();
   const [selectedForTransition, setSelectedForTransition] = useState<Template | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [showNextPageButton, setShowNextPageButton] = useState(false);
   const navigate = useNavigate();
+  const [recipePreview, setRecipePreview] = useState<TemplateCard | null>(null);
+  const [recipeOrientation, setRecipeOrientation] = useState<"portrait" | "landscape">(
+    "landscape"
+  );
 
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
@@ -129,12 +64,6 @@ export const TemplateSelection = () => {
     getNextPageParam: (last) => (last.has_more ? last.next_cursor : null),
     staleTime: 60_000,
   });
-
-  type TemplateCard = Template & {
-    sampleVideoUrl?: string;
-    isFree?: boolean;
-    isNew?: boolean;
-  };
 
   const templates = useMemo<TemplateCard[]>(() => {
     const type = creationType ?? "video";
@@ -152,10 +81,13 @@ export const TemplateSelection = () => {
       name: r.name,
       type,
       thumbnail: r.thumb_url ?? "",
-      description: "",
-      sampleVideoUrl: r.video_url ?? "",
+      videoUrl: r.video_url ?? "",
+      highlightVideoUrl: r.highlight_video_url ?? "",
       isFree: Boolean(r.is_free),
       isNew: Boolean(r.is_new),
+      description: r.description ?? "",
+      userPrompt: r.user_prompt ?? "",
+      label: r.label ?? "",
     }));
   }, [creationType, recipes_query.data]);
 
@@ -184,6 +116,33 @@ export const TemplateSelection = () => {
     setSelectedForTransition(template);
   };
 
+  const handleOpenRecipe = (template: TemplateCard) => {
+    setRecipePreview(template);
+  };
+
+  useEffect(() => {
+    if (!recipePreview?.thumbnail) {
+      setRecipeOrientation("landscape");
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      if (img.naturalWidth && img.naturalHeight) {
+        setRecipeOrientation(
+          img.naturalHeight > img.naturalWidth ? "portrait" : "landscape"
+        );
+      }
+    };
+    img.src = recipePreview.thumbnail;
+    return () => {
+      cancelled = true;
+    };
+  }, [recipePreview?.thumbnail]);
+
+
   const handleTransitionComplete = useCallback(() => {
     if (selectedForTransition) {
       setSelectedTemplate(selectedForTransition);
@@ -199,6 +158,109 @@ export const TemplateSelection = () => {
         title={selectedForTransition?.name || ""}
         onComplete={handleTransitionComplete}
       />
+      <Dialog
+        open={Boolean(recipePreview)}
+        onOpenChange={(open) => (!open ? setRecipePreview(null) : null)}
+      >
+        <DialogContent className="max-w-none w-[min(1200px,96vw)] h-[min(80vh,720px)] p-0 overflow-hidden bg-background/95 backdrop-blur-xl border-border/50">
+          {recipePreview ? (
+            <div className="grid h-full min-h-0 gap-0 md:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
+              <div className="bg-white flex h-full min-h-0 items-center justify-center p-3 md:p-4">
+                <div
+                  className={cn(
+                    "relative h-full w-full min-h-0 overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-black/10 flex items-center justify-center",
+                    // 横屏：加大上下留白，让画面“矮一点”
+                    recipeOrientation === "landscape" ? "p-6 md:p-8" : "p-4 md:p-6"
+                  )}
+                >
+                    {(() => {
+                      const portraitFirst =
+                        recipeOrientation === "portrait"
+                          ? (recipePreview.videoUrl || recipePreview.highlightVideoUrl)
+                          : (recipePreview.highlightVideoUrl || recipePreview.videoUrl);
+                      const previewVideoUrl = portraitFirst || "";
+
+                      if (previewVideoUrl) {
+                        return (
+                          <video
+                            src={previewVideoUrl}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            poster={recipePreview.thumbnail || undefined}
+                            onLoadedMetadata={(event) => {
+                              const el = event.currentTarget;
+                              if (!el.videoWidth || !el.videoHeight) return;
+                              const o =
+                                el.videoHeight > el.videoWidth ? "portrait" : "landscape";
+                              setRecipeOrientation((prev) => (prev === o ? prev : o));
+                            }}
+                            className="w-full h-full object-contain bg-black"
+                          />
+                        );
+                      }
+
+                      return null;
+                    })() ?? (recipePreview.thumbnail ? (
+                      <img
+                        src={recipePreview.thumbnail}
+                        alt={recipePreview.name}
+                        className="w-full h-full object-contain bg-black"
+                      />
+                    ) : (
+                      <div className="min-h-[320px]" />
+                    ))}
+                </div>
+              </div>
+              <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6 md:min-w-[320px]">
+                <DialogHeader className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    {recipePreview.isNew ? (
+                      <span className="px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary">
+                        New
+                      </span>
+                    ) : null}
+                    {recipePreview.label ? (
+                      <span className="px-2 py-0.5 rounded-full text-xs bg-accent/15 text-accent-foreground">
+                        {recipePreview.label}
+                      </span>
+                    ) : null}
+                  </div>
+                  <DialogTitle className="text-2xl font-bold">{recipePreview.name}</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-3 text-sm text-muted-foreground">
+                  <div>
+                    <div className="text-xs uppercase tracking-wide text-muted-foreground/70">
+                      Description
+                    </div>
+                    <div className="mt-1 text-foreground/90">
+                      {recipePreview.description || "暂无描述"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs uppercase tracking-wide text-muted-foreground/70">Prompt</div>
+                    <div className="mt-1 text-foreground/90 whitespace-pre-wrap">
+                      {recipePreview.userPrompt || "暂无提示词"}
+                    </div>
+                  </div>
+                </div>
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    className="w-full"
+                    onClick={() => {
+                      handleSelectTemplate(recipePreview);
+                      setRecipePreview(null);
+                    }}
+                  >
+                    Use this recipe
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* Header */}
       <div className="flex-shrink-0 mb-8">
@@ -240,11 +302,11 @@ export const TemplateSelection = () => {
               key={template.id}
               role="button"
               tabIndex={0}
-              onClick={() => handleSelectTemplate(template)}
+              onClick={() => handleOpenRecipe(template)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  handleSelectTemplate(template);
+                  handleOpenRecipe(template);
                 }
               }}
               onMouseEnter={() => setHoveredId(template.id)}
@@ -282,9 +344,7 @@ export const TemplateSelection = () => {
                 >
                   <TemplatePreviewMedia
                     thumbnail={template.thumbnail}
-                    sample_video_url={template.sampleVideoUrl}
                     alt={template.name}
-                    root={scroll_ref.current}
                   />
 
                   {/* Badges */}
@@ -312,9 +372,16 @@ export const TemplateSelection = () => {
                   >
                     <div className="absolute inset-0 bg-black/25" />
                     <div className="absolute inset-x-4 bottom-4">
-                      <div className="w-full rounded-2xl bg-white/90 backdrop-blur px-4 py-3 text-center text-sm font-medium text-black/90">
+                      <Button
+                        type="button"
+                        className="w-full rounded-2xl bg-white/90 backdrop-blur text-black/90 hover:bg-white"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleSelectTemplate(template);
+                        }}
+                      >
                         Use this recipe ↗
-                      </div>
+                      </Button>
                     </div>
                   </div>
                 </div>

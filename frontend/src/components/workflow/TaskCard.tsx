@@ -232,9 +232,14 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
     if (draftRestoreRef.current) return;
     if (creationType !== "video") return;
     if (!token) return;
-    if (selectedTopic && selectedTemplate && taskCard.script?.trim()) return;
+    if (!selectedTopic || !selectedTemplate) return;
+    if (taskCard.script?.trim()) return;
     const cached = load_draft_cache();
     if (!cached?.key) return;
+    if (!cached.topicId || !cached.templateId) return;
+    if (cached.topicId !== selectedTopic.id || cached.templateId !== selectedTemplate.id) {
+      return;
+    }
     draftRestoreRef.current = true;
     void (async () => {
       try {

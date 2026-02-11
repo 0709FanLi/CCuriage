@@ -44,8 +44,14 @@ export const WorkflowLayout = () => {
       const flag = sessionStorage.getItem(refresh_flag_key);
       if (flag) {
         sessionStorage.removeItem(refresh_flag_key);
-        resetWorkflow();
-        window.location.replace("/");
+        const nav = performance.getEntriesByType("navigation")[0] as
+          | PerformanceNavigationTiming
+          | undefined;
+        const is_reload = nav?.type === "reload";
+        if (is_reload) {
+          resetWorkflow();
+          window.location.replace("/");
+        }
       }
     } catch {
       // ignore storage errors

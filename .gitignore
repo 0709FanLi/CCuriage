@@ -20,3 +20,5 @@ backend.env
 # local scratch / accidental secret files
 Untitled
 ${out_file}
+
+console-*

@@ -75,9 +75,13 @@ async def list_recipes(
                 continue
             thumb_key = item.get('thumb_storage_key')
             video_key = item.get('video_storage_key')
+            highlight_key = item.get('highlight_video_storage_key')
             normalized = {**item}
             normalized['thumb_url'] = _join_oss(settings.medeo_oss_base_url, thumb_key)
             normalized['video_url'] = _join_oss(settings.medeo_oss_base_url, video_key)
+            normalized['highlight_video_url'] = _join_oss(
+                settings.medeo_oss_base_url, highlight_key
+            )
             data['list'].append(normalized)
 
     return MedeoEnvelope(code=200, message='success', data=data)

@@ -50,6 +50,9 @@ export default function HistoryDetail() {
   const historyVideoUrl =
     (location.state as { historyVideoUrl?: string; historyType?: string } | null)?.historyVideoUrl ??
     null;
+  const historyType =
+    (location.state as { historyVideoUrl?: string; historyType?: string } | null)?.historyType ??
+    null;
 
   const record_id = useMemo(() => {
     const raw = params.id;
@@ -61,7 +64,7 @@ export default function HistoryDetail() {
   const video_detail_query = useQuery({
     queryKey: ["history-video-detail", record_id],
     queryFn: () => get_video_history_detail({ id: record_id!, token }),
-    enabled: Boolean(token) && record_id !== null,
+    enabled: Boolean(token) && record_id !== null && historyType !== "image",
     staleTime: 10_000,
     retry: false,
   });
@@ -73,7 +76,7 @@ export default function HistoryDetail() {
       Boolean(token) &&
       record_id !== null &&
       !historyVideoUrl &&
-      video_detail_query.status === "error",
+      (historyType === "image" || video_detail_query.status === "error"),
     staleTime: 10_000,
     retry: false,
   });

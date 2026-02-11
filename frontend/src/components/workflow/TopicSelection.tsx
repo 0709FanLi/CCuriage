@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useWorkflow } from "@/context/WorkflowContext";
+import { useAuthStore } from "@/features/auth/store";
 import { TOPIC_CATEGORIES, type Topic } from "@/types/workflow";
 import { SelectionTransition } from "@/components/ui/SelectionTransition";
 import { NewTopicDialog } from "@/components/workflow/NewTopicDialog";
@@ -100,8 +101,16 @@ export const TopicSelection = () => {
   const [editOpen, setEditOpen] = useState(false);
   const customTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const navigate = useNavigate();
+  const token = useAuthStore((s) => s.token) ?? "";
 
   const queryClient = useQueryClient();
+  const category_tabs = useMemo(() => {
+    const base = [...TOPIC_CATEGORIES];
+    if (!base.some((c) => c.id === "custom")) {
+      base.push({ id: "custom", label: "自定义" });
+    }
+    return base;
+  }, []);
 
   const hotspots_query = useQuery({
     queryKey: ["hotspots"],
@@ -119,6 +128,7 @@ export const TopicSelection = () => {
           q: searchQuery.trim() || undefined,
           isTrending: true,
           limit: 80,
+          token,
         });
       }
       // custom: only custom topics
@@ -127,6 +137,7 @@ export const TopicSelection = () => {
           category: "custom",
           q: searchQuery.trim() || undefined,
           limit: 80,
+          token,
         });
       }
       return await list_topics({
@@ -134,19 +145,21 @@ export const TopicSelection = () => {
         q: searchQuery.trim() || undefined,
         isHot: showHotOnly ? true : undefined,
         limit: 80,
+        token,
       });
     },
   });
 
   const create_mutation = useMutation({
-    mutationFn: create_topic,
+    mutationFn: (payload: Parameters<typeof create_topic>[0]["payload"]) =>
+      create_topic({ payload, token }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["topics"] });
     },
   });
 
   const create_custom_mutation = useMutation({
-    mutationFn: create_custom_topic,
+    mutationFn: (title: string) => create_custom_topic({ title, token }),
     onSuccess: async () => {
       setCustomTopicInput("");
       await queryClient.invalidateQueries({ queryKey: ["topics"] });
@@ -254,7 +267,7 @@ export const TopicSelection = () => {
           <div className="flex flex-wrap items-center gap-3">
             {/* Category Tabs */}
             <div className="flex flex-wrap gap-2">
-              {TOPIC_CATEGORIES.map((cat) => (
+              {category_tabs.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategory(cat.id)}
