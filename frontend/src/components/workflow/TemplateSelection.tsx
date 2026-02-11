@@ -55,6 +55,7 @@ export const TemplateSelection = () => {
   const [recipeOrientation, setRecipeOrientation] = useState<"portrait" | "landscape">(
     "landscape"
   );
+  const [mediaAspectRatio, setMediaAspectRatio] = useState<number | null>(null);
 
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
@@ -123,6 +124,7 @@ export const TemplateSelection = () => {
   useEffect(() => {
     if (!recipePreview?.thumbnail) {
       setRecipeOrientation("landscape");
+      setMediaAspectRatio(null);
       return;
     }
 
@@ -131,6 +133,7 @@ export const TemplateSelection = () => {
     img.onload = () => {
       if (cancelled) return;
       if (img.naturalWidth && img.naturalHeight) {
+        setMediaAspectRatio(img.naturalWidth / img.naturalHeight);
         setRecipeOrientation(
           img.naturalHeight > img.naturalWidth ? "portrait" : "landscape"
         );
@@ -167,12 +170,30 @@ export const TemplateSelection = () => {
             <div className="grid h-full min-h-0 gap-0 md:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
               <div className="bg-white flex h-full min-h-0 items-center justify-center p-3 md:p-4">
                 <div
-                  className={cn(
-                    "relative h-full w-full min-h-0 overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-black/10 flex items-center justify-center",
-                    // 横屏：加大上下留白，让画面“矮一点”
-                    recipeOrientation === "landscape" ? "p-6 md:p-8" : "p-4 md:p-6"
-                  )}
+                  className="flex h-full w-full min-h-0 items-center justify-center bg-black rounded-2xl"
                 >
+                  <div
+                    className="relative overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-white/10"
+                    style={
+                      (mediaAspectRatio ?? (recipeOrientation === "portrait" ? 9 / 16 : 16 / 9))
+                        ? {
+                            aspectRatio: String(
+                              mediaAspectRatio ??
+                                (recipeOrientation === "portrait" ? 9 / 16 : 16 / 9)
+                            ),
+                            maxWidth: "100%",
+                            maxHeight: "100%",
+                            width: recipeOrientation === "landscape" ? "100%" : "auto",
+                            height: recipeOrientation === "portrait" ? "100%" : "auto",
+                          }
+                        : {
+                            maxWidth: "100%",
+                            maxHeight: "100%",
+                            width: "100%",
+                            height: "100%",
+                          }
+                    }
+                  >
                     {(() => {
                       const portraitFirst =
                         recipeOrientation === "portrait"
@@ -191,11 +212,15 @@ export const TemplateSelection = () => {
                             onLoadedMetadata={(event) => {
                               const el = event.currentTarget;
                               if (!el.videoWidth || !el.videoHeight) return;
+                              setMediaAspectRatio(el.videoWidth / el.videoHeight);
                               const o =
                                 el.videoHeight > el.videoWidth ? "portrait" : "landscape";
                               setRecipeOrientation((prev) => (prev === o ? prev : o));
                             }}
-                            className="w-full h-full object-contain bg-black"
+                            className={cn(
+                              "w-full h-full bg-black",
+                              recipeOrientation === "portrait" ? "object-cover" : "object-contain"
+                            )}
                           />
                         );
                       }
@@ -205,11 +230,15 @@ export const TemplateSelection = () => {
                       <img
                         src={recipePreview.thumbnail}
                         alt={recipePreview.name}
-                        className="w-full h-full object-contain bg-black"
+                        className={cn(
+                          "w-full h-full bg-black",
+                          recipeOrientation === "portrait" ? "object-cover" : "object-contain"
+                        )}
                       />
                     ) : (
                       <div className="min-h-[320px]" />
                     ))}
+                  </div>
                 </div>
               </div>
               <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6 md:min-w-[320px]">
