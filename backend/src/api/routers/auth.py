@@ -44,17 +44,26 @@ async def send_email_code(
 ) -> EmailCodeResponse:
     """Send email verification code."""
 
+    email = str(payload.email)
+    is_registered = await _user_service.is_email_registered(
+        session=session, email=email
+    )
+    if payload.purpose == 'register' and is_registered:
+        raise ValidationError('该邮箱已注册')
+    if payload.purpose == 'reset_password' and not is_registered:
+        raise ValidationError('该邮箱未注册')
+
     send_ip = http_request.client.host if http_request.client else None
     try:
         code = await email_otp_service.create_and_store_code(
             session=session,
-            email=str(payload.email),
+            email=email,
             purpose=payload.purpose,
             send_ip=send_ip,
         )
         try:
             await email_service.send_text_email(
-                to_addr=str(payload.email),
+                to_addr=email,
                 subject='邮箱验证码',
                 body_text=(
                     '您的验证码为：'
@@ -65,7 +74,7 @@ async def send_email_code(
         except EmailServiceError as exc:
             # In development, allow running without SMTP config.
             if email_otp_service.get_debug_last_code(
-                email=str(payload.email), purpose=payload.purpose
+                email=email, purpose=payload.purpose
             ) is not None:
                 logger.warning('SMTP not configured in dev: %s', exc)
             else:

@@ -75,3 +75,24 @@ def test_reset_password_user_not_found() -> None:
 
     with pytest.raises(ValidationError):
         _run(service.reset_password(session, email="missing@example.com", password="Aa1!aaaa"))
+
+
+def test_is_email_registered_true() -> None:
+    session = _FakeSession()
+    user = _FakeUser(email="test@example.com", password_hash="old_hash")
+    repo = _FakeUserRepository(user=user)
+    service = UserService(user_repository=repo)
+
+    result = _run(service.is_email_registered(session, email="test@example.com"))
+
+    assert result is True
+
+
+def test_is_email_registered_false() -> None:
+    session = _FakeSession()
+    repo = _FakeUserRepository(user=None)
+    service = UserService(user_repository=repo)
+
+    result = _run(service.is_email_registered(session, email="missing@example.com"))
+
+    assert result is False

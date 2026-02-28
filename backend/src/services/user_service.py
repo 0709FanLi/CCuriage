@@ -17,6 +17,12 @@ class UserService:
     def __init__(self, user_repository: UserRepository | None = None) -> None:
         self._user_repository = user_repository or UserRepository()
 
+    async def is_email_registered(self, session: AsyncSession, email: str) -> bool:
+        """Check whether an email has already been registered."""
+
+        existing = await self._user_repository.get_by_email(session=session, email=email)
+        return existing is not None
+
     async def register_user(self, session: AsyncSession, email: str, password: str) -> User:
         """Register a new user.
 
