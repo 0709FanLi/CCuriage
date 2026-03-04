@@ -1,5 +1,5 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
-import { Check, Layout } from "lucide-react";
+import { Check, Layout, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWorkflow } from "@/context/WorkflowContext";
 import type { Template } from "@/types/workflow";
@@ -388,19 +388,13 @@ export const TemplateSelection = () => {
         className="flex-1 overflow-y-auto pr-2"
         data-scroll-container
       >
-        <div className="columns-2 gap-4 sm:columns-3 lg:columns-4">
-          {recipes_query.isLoading ? (
-            [...Array(6)].map((_, i) => (
-              <div
-                // eslint-disable-next-line react/no-array-index-key
-                key={i}
-                className="mb-4 break-inside-avoid rounded-2xl bg-card border border-border/50 animate-pulse"
-              >
-                <div className="w-full aspect-[9/16] rounded-2xl bg-muted/50" />
-              </div>
-            ))
-          ) : (
-            templates.map((template, index) => (
+        {recipes_query.isLoading ? (
+          <div className="min-h-[50vh] flex items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="columns-2 gap-4 sm:columns-3 lg:columns-4">
+            {templates.map((template, index) => (
             <div
               key={template.id}
               role="button"
@@ -493,50 +487,22 @@ export const TemplateSelection = () => {
                 <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-accent/20 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
               </div>
             </div>
-          ))
-          )}
-        </div>
+          ))}
+          </div>
+        )}
 
         {recipes_query.hasNextPage ? (
-          <div
-            ref={load_more_ref}
-            className="pb-6 pt-2 flex flex-col items-center gap-3"
-          >
-            <div className="text-xs text-muted-foreground">
-              已加载 {templates.length} 个模板
-            </div>
-            <button
-              type="button"
-              className={cn(
-                "px-6 py-3 rounded-2xl font-medium",
-                "bg-white/90 backdrop-blur text-black/90 border border-black/10",
-                "hover:bg-white transition-colors",
-                "disabled:opacity-60 disabled:cursor-not-allowed"
-              )}
-              disabled={recipes_query.isFetchingNextPage}
-              onClick={() => {
-                void recipes_query.fetchNextPage();
-              }}
-            >
-              {recipes_query.isFetchingNextPage ? "加载中…" : "下一页"}
-            </button>
-          </div>
+          <div ref={load_more_ref} className="h-1" aria-hidden="true" />
         ) : templates.length > 0 ? (
           <div className="pb-6 pt-2 text-center text-xs text-muted-foreground">已加载全部模板</div>
         ) : null}
 
-        {/* Loading next page skeleton */}
+        {/* Loading next page text */}
         {recipes_query.isFetchingNextPage ? (
-          <div className="mt-2 columns-2 gap-4 sm:columns-3 lg:columns-4">
-            {[...Array(6)].map((_, i) => (
-              <div
-                // eslint-disable-next-line react/no-array-index-key
-                key={i}
-                className="mb-4 break-inside-avoid rounded-2xl bg-card border border-border/50 animate-pulse"
-              >
-                <div className="w-full min-h-64 rounded-2xl bg-muted/50" />
-              </div>
-            ))}
+          <div className="fixed inset-0 z-20 pointer-events-none flex items-center justify-center">
+            <div className="rounded-full bg-background/80 p-3 backdrop-blur-sm border border-border/50">
+              <Loader2 className="w-7 h-7 animate-spin text-muted-foreground" />
+            </div>
           </div>
         ) : null}
       </div>
