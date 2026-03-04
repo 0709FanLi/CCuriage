@@ -43,6 +43,7 @@ def _join_oss(base: str, key: str | None) -> str | None:
 async def list_recipes(
     limit: int = Query(default=20, ge=1, le=100),
     order: str = Query(default='desc', pattern='^(asc|desc)$'),
+    ending_before: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
 ) -> MedeoEnvelope:
     """Proxy Medeo recipes list.
@@ -52,8 +53,11 @@ async def list_recipes(
     """
 
     settings = get_settings()
+    page_cursor = ending_before or cursor
     try:
-        raw = await medeo_service.list_recipes(limit=limit, order=order, cursor=cursor)
+        raw = await medeo_service.list_recipes(
+            limit=limit, order=order, ending_before=page_cursor
+        )
     except MedeoServiceError as exc:
         logger.exception('Medeo recipes failed')
         return MedeoEnvelope(

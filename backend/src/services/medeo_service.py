@@ -25,14 +25,18 @@ class MedeoService:
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8))
     async def list_recipes(
-        self, *, limit: int = 20, order: str = 'desc', cursor: str | None = None
+        self,
+        *,
+        limit: int = 20,
+        order: str = 'desc',
+        ending_before: str | None = None,
     ) -> dict[str, Any]:
         """List Medeo recipes.
 
         Args:
             limit: 1-100.
             order: asc/desc.
-            cursor: Cursor for pagination (from next_cursor).
+            ending_before: Cursor for pagination (from next_cursor).
 
         Returns:
             dict[str, Any]: Raw Medeo JSON.
@@ -45,8 +49,8 @@ class MedeoService:
             headers['X-API-KEY'] = str(settings.medeo_api_key)
 
         params: dict[str, str] = {'limit': str(limit), 'order': order}
-        if cursor:
-            params['cursor'] = str(cursor)
+        if ending_before:
+            params['ending_before'] = str(ending_before)
         timeout = httpx.Timeout(connect=10.0, read=30.0, write=10.0, pool=10.0)
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             resp = await client.get(url, headers=headers, params=params)

@@ -62,15 +62,45 @@ export const TemplateSelection = () => {
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
     queryFn: ({ pageParam }) =>
-      list_medeo_recipes_page({ limit: 100, order: "desc", cursor: pageParam ?? null }),
+      list_medeo_recipes_page({ limit: 30, order: "desc", cursor: pageParam ?? null }),
     initialPageParam: null as string | null,
-    getNextPageParam: (last) => (last.has_more ? last.next_cursor : null),
+    getNextPageParam: (last, all_pages) => {
+      if (!last.has_more) return null;
+      const next = last.next_cursor ?? null;
+      if (!next) return null;
+
+      // Backend pagination guard:
+      // if cursor doesn't advance or this page has no new recipe ids,
+      // stop pagination to avoid infinite repeated requests.
+      const prev_page = all_pages.length >= 2 ? all_pages[all_pages.length - 2] : null;
+      if (prev_page?.next_cursor === next) {
+        return null;
+      }
+
+      const prev_ids = new Set(
+        all_pages
+          .slice(0, -1)
+          .flatMap((p) => (Array.isArray(p?.list) ? p.list : []))
+          .map((item) => String(item?.id ?? ""))
+          .filter(Boolean)
+      );
+      const has_new_ids = (Array.isArray(last.list) ? last.list : []).some(
+        (item) => !prev_ids.has(String(item?.id ?? ""))
+      );
+      if (!has_new_ids) {
+        return null;
+      }
+
+      return next;
+    },
     staleTime: 60_000,
   });
 
   const templates = useMemo<TemplateCard[]>(() => {
     const type = creationType ?? "video";
-    const list = (recipes_query.data?.pages ?? []).flatMap((p) => p.list);
+    const list = (recipes_query.data?.pages ?? []).flatMap((p) =>
+      Array.isArray(p?.list) ? p.list : []
+    );
     const seen = new Set<string>();
     const deduped = list.filter((r) => {
       const id = String(r.id ?? "").trim();
@@ -95,6 +125,52 @@ export const TemplateSelection = () => {
   }, [creationType, recipes_query.data]);
 
   const scroll_ref = useRef<HTMLDivElement | null>(null);
+  const load_more_ref = useRef<HTMLDivElement | null>(null);
+  const fetching_next_ref = useRef(false);
+  const has_user_scrolled_ref = useRef(false);
+  const last_fetch_done_at_ref = useRef(0);
+  const LOAD_MORE_COOLDOWN_MS = 2000;
+
+  useEffect(() => {
+    const root = scroll_ref.current;
+    if (!root) return;
+    const onScroll = () => {
+      has_user_scrolled_ref.current = true;
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => root.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const root = scroll_ref.current;
+    const sentinel = load_more_ref.current;
+    if (!root || !sentinel) return;
+    if (!recipes_query.hasNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry?.isIntersecting) return;
+        if (!has_user_scrolled_ref.current) return;
+        if (!recipes_query.hasNextPage) return;
+        if (recipes_query.isFetchingNextPage) return;
+        if (fetching_next_ref.current) return;
+        if (Date.now() - last_fetch_done_at_ref.current < LOAD_MORE_COOLDOWN_MS) return;
+        fetching_next_ref.current = true;
+        void recipes_query.fetchNextPage().finally(() => {
+          fetching_next_ref.current = false;
+          last_fetch_done_at_ref.current = Date.now();
+        });
+      },
+      { root, rootMargin: "200px 0px", threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    recipes_query.hasNextPage,
+    recipes_query.isFetchingNextPage,
+    recipes_query.fetchNextPage,
+  ]);
 
   const handleSelectTemplate = (template: Template) => {
     setSelectedForTransition(template);
@@ -422,7 +498,10 @@ export const TemplateSelection = () => {
         </div>
 
         {recipes_query.hasNextPage ? (
-          <div className="pb-6 pt-2 flex flex-col items-center gap-3">
+          <div
+            ref={load_more_ref}
+            className="pb-6 pt-2 flex flex-col items-center gap-3"
+          >
             <div className="text-xs text-muted-foreground">
               已加载 {templates.length} 个模板
             </div>

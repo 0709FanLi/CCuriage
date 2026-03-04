@@ -16,7 +16,7 @@ export async function list_medeo_recipes_page(args?: {
   const params = new URLSearchParams();
   params.set("limit", String(args?.limit ?? 24));
   params.set("order", args?.order ?? "desc");
-  if (args?.cursor) params.set("cursor", args.cursor);
+  if (args?.cursor) params.set("ending_before", args.cursor);
 
   const resp = await request_json<MedeoRecipesResponse>(`/medeo/recipes?${params.toString()}`);
   const list = Array.isArray(resp?.data?.list) ? resp.data.list : [];
