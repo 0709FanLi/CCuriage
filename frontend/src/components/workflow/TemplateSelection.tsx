@@ -49,13 +49,15 @@ export const TemplateSelection = () => {
   const { creationType, selectedTopic, setSelectedTemplate, selectedTemplate } = useWorkflow();
   const [selectedForTransition, setSelectedForTransition] = useState<Template | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [showNextPageButton, setShowNextPageButton] = useState(false);
   const navigate = useNavigate();
   const [recipePreview, setRecipePreview] = useState<TemplateCard | null>(null);
   const [recipeOrientation, setRecipeOrientation] = useState<"portrait" | "landscape">(
     "landscape"
   );
   const [mediaAspectRatio, setMediaAspectRatio] = useState<number | null>(null);
+  const hasPreviewVideo = Boolean(
+    recipePreview?.videoUrl || recipePreview?.highlightVideoUrl
+  );
 
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
@@ -93,25 +95,6 @@ export const TemplateSelection = () => {
   }, [creationType, recipes_query.data]);
 
   const scroll_ref = useRef<HTMLDivElement | null>(null);
-  const sentinel_ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const el = sentinel_ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const e = entries[0];
-        const visible = Boolean(e?.isIntersecting);
-        if (!recipes_query.hasNextPage) {
-          setShowNextPageButton(false);
-          return;
-        }
-        setShowNextPageButton(visible);
-      },
-      { root: null, rootMargin: "800px 0px 800px 0px" }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [recipes_query.hasNextPage, recipes_query.isFetchingNextPage, recipes_query.fetchNextPage]);
 
   const handleSelectTemplate = (template: Template) => {
     setSelectedForTransition(template);
@@ -122,6 +105,12 @@ export const TemplateSelection = () => {
   };
 
   useEffect(() => {
+    if (hasPreviewVideo) {
+      setRecipeOrientation("landscape");
+      setMediaAspectRatio(null);
+      return;
+    }
+
     if (!recipePreview?.thumbnail) {
       setRecipeOrientation("landscape");
       setMediaAspectRatio(null);
@@ -143,7 +132,7 @@ export const TemplateSelection = () => {
     return () => {
       cancelled = true;
     };
-  }, [recipePreview?.thumbnail]);
+  }, [hasPreviewVideo, recipePreview?.thumbnail]);
 
 
   const handleTransitionComplete = useCallback(() => {
@@ -204,11 +193,19 @@ export const TemplateSelection = () => {
                       if (previewVideoUrl) {
                         return (
                           <video
+                            key={previewVideoUrl}
                             src={previewVideoUrl}
+                            autoPlay
+                            muted
                             controls
                             playsInline
                             preload="metadata"
-                            poster={recipePreview.thumbnail || undefined}
+                            onCanPlay={(event) => {
+                              // Ensure autoplay starts when media is ready.
+                              void event.currentTarget.play().catch(() => {
+                                // Ignore autoplay rejection from browser policy.
+                              });
+                            }}
                             onLoadedMetadata={(event) => {
                               const el = event.currentTarget;
                               if (!el.videoWidth || !el.videoHeight) return;
@@ -277,12 +274,13 @@ export const TemplateSelection = () => {
                   <Button
                     type="button"
                     className="w-full"
+                    data-testid="template-dialog-use-button"
                     onClick={() => {
                       handleSelectTemplate(recipePreview);
                       setRecipePreview(null);
                     }}
                   >
-                    Use this recipe
+                    使用模板
                   </Button>
                 </div>
               </div>
@@ -423,12 +421,11 @@ export const TemplateSelection = () => {
           )}
         </div>
 
-        {/* Infinite scroll sentinel (must be OUTSIDE columns) */}
-        <div ref={sentinel_ref} className="h-12" />
-
-        {/* Next page (manual) */}
-        {showNextPageButton && recipes_query.hasNextPage ? (
-          <div className="pb-6 flex justify-center">
+        {recipes_query.hasNextPage ? (
+          <div className="pb-6 pt-2 flex flex-col items-center gap-3">
+            <div className="text-xs text-muted-foreground">
+              已加载 {templates.length} 个模板
+            </div>
             <button
               type="button"
               className={cn(
@@ -439,13 +436,14 @@ export const TemplateSelection = () => {
               )}
               disabled={recipes_query.isFetchingNextPage}
               onClick={() => {
-                setShowNextPageButton(false);
                 void recipes_query.fetchNextPage();
               }}
             >
               {recipes_query.isFetchingNextPage ? "加载中…" : "下一页"}
             </button>
           </div>
+        ) : templates.length > 0 ? (
+          <div className="pb-6 pt-2 text-center text-xs text-muted-foreground">已加载全部模板</div>
         ) : null}
 
         {/* Loading next page skeleton */}

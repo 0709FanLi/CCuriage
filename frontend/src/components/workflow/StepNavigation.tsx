@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Home,
   Video,
-  Image,
   Lightbulb,
   Layout,
   FileText,
@@ -46,26 +45,16 @@ export const StepNavigation = () => {
     resetWorkflow,
   } = useWorkflow();
   const navigate = useNavigate();
+  const is_generation_locked = Boolean(taskCard?.generation_locked);
 
   const step_to_path = (step: WorkflowStep): string | null => {
-    if (creationType === "video") {
-      const map: Record<WorkflowStep, string> = {
-        1: "/video/topic",
-        2: "/video/templates",
-        3: "/video/script",
-        4: "/video/result",
-      };
-      return map[step];
-    }
-    if (creationType === "image") {
-      if (step === 1) return "/image/topic";
-      if (step === 2) return "/image/templates";
-      if (step === 3 && selectedTemplate?.id) {
-        return `/image/editor/${encodeURIComponent(selectedTemplate.id)}`;
-      }
-      return null;
-    }
-    return null;
+    const map: Record<WorkflowStep, string> = {
+      1: "/video/topic",
+      2: "/video/templates",
+      3: "/video/script",
+      4: "/video/result",
+    };
+    return map[step];
   };
 
   const reached_step = (() => {
@@ -74,12 +63,6 @@ export const StepNavigation = () => {
     const has_topic = Boolean(selectedTopic);
     const has_template = Boolean(selectedTemplate);
     const has_script = Boolean(String(taskCard?.script ?? "").trim());
-    if (creationType === "image") {
-      if (has_template) return 3;
-      if (has_topic) return 2;
-      return 1;
-    }
-    // video
     if (has_script) return 4;
     if (has_template) return 3;
     if (has_topic) return 2;
@@ -93,10 +76,12 @@ export const StepNavigation = () => {
   };
 
   const canNavigateToStep = (step: WorkflowStep): boolean => {
+    if (is_generation_locked && currentStep >= 4) {
+      return step === 4;
+    }
     if (step === 1) return true;
     if (step === 2) return !!selectedTopic;
     if (step === 3) return !!selectedTemplate;
-    if (creationType === "image") return false;
     if (step === 4) return !!selectedTemplate && !!selectedTopic;
     return false;
   };
@@ -108,7 +93,7 @@ export const StepNavigation = () => {
       case 2:
         return selectedTemplate?.name || null;
       case 3:
-        return creationType === "video" ? "短视频" : creationType === "image" ? "图文海报" : null;
+        return "短视频";
       default:
         return null;
     }
@@ -191,13 +176,9 @@ export const StepNavigation = () => {
       {creationType && isNavExpanded && (
         <div className="px-5 py-4 border-b border-border/50">
           <div className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-primary/10 via-accent/10 to-purple/10 border border-primary/20">
-            {creationType === "video" ? (
-              <Video className="w-5 h-5 text-primary" />
-            ) : (
-              <Image className="w-5 h-5 text-accent" />
-            )}
+            <Video className="w-5 h-5 text-primary" />
             <span className="font-semibold text-sm">
-              {creationType === "video" ? "短视频创作" : "图文海报创作"}
+              短视频创作
             </span>
           </div>
         </div>
@@ -207,15 +188,16 @@ export const StepNavigation = () => {
       <TooltipProvider>
       <nav className="flex-1 py-6 overflow-y-auto px-3">
         <ul className="space-y-2">
-          {(creationType === "image" ? ([1, 2, 3] as WorkflowStep[]) : ([1, 2, 3, 4] as WorkflowStep[])).map(
-            (step, index) => {
+          {([1, 2, 3, 4] as WorkflowStep[]).map((step, index) => {
             const status = getStepStatus(step);
             const Icon = stepIcons[step];
             const preview = getStepPreview(step);
             const canNavigate = canNavigateToStep(step);
-            const step_label =
-              creationType === "image" && step === 3 ? "图文编辑" : STEP_LABELS_UPDATED[step];
+            const step_label = STEP_LABELS_UPDATED[step];
             const tip_text = (() => {
+              if (is_generation_locked && currentStep >= 4 && step < 4) {
+                return "视频生成已开始，选题/模板/参数已锁定";
+              }
               if (!canNavigate) {
                 if (step === 2) return "请先选择选题";
                 if (step === 3) return "请先选择模板";
@@ -308,8 +290,7 @@ export const StepNavigation = () => {
                 </Tooltip>
 
                 {/* Connector line */}
-                {((creationType === "image" && step < 3) || (creationType !== "image" && step < 4)) &&
-                  isNavExpanded && (
+                {step < 4 && isNavExpanded && (
                   <div className="flex justify-start pl-9 py-1">
                     <div className={cn(
                       "w-0.5 h-4 rounded-full transition-colors duration-300",

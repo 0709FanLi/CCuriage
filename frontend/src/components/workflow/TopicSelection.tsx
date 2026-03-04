@@ -18,6 +18,8 @@ import type { TopicCategory, TopicItem } from "@/features/topics/types";
 import { useNavigate } from "react-router-dom";
 import { EditTopicDialog } from "@/components/workflow/EditTopicDialog";
 
+const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
+
 function to_workflow_topic(item: TopicItem): Topic {
   return {
     id: item.id,
@@ -90,7 +92,7 @@ function TopicTitle({
 }
 
 export const TopicSelection = () => {
-  const { setSelectedTopic, creationType } = useWorkflow();
+  const { setSelectedTopic } = useWorkflow();
   const [activeCategory, setActiveCategory] = useState<TopicCategory>("recommended");
   const [searchQuery, setSearchQuery] = useState("");
   const [showHotOnly, setShowHotOnly] = useState(false);
@@ -102,6 +104,14 @@ export const TopicSelection = () => {
   const customTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token) ?? "";
+  const require_login_first = () => {
+    if (token) return true;
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(WORKFLOW_AUTH_REQUIRED_EVENT));
+    }
+    return false;
+  };
+
 
   const queryClient = useQueryClient();
   const category_tabs = useMemo(() => {
@@ -183,6 +193,7 @@ export const TopicSelection = () => {
   });
 
   const submit_custom_topic = async () => {
+    if (!require_login_first()) return;
     const trimmed = customTopicInput.trim();
     if (!trimmed) return;
     await create_custom_mutation.mutateAsync(trimmed);
@@ -220,6 +231,7 @@ export const TopicSelection = () => {
   }, [activeCategory, hotspots_query.data, searchQuery, topics_query.data]);
 
   const handleSelectTopic = (topic: Topic) => {
+    if (!require_login_first()) return;
     setSelectedForTransition(topic);
   };
 
@@ -228,10 +240,9 @@ export const TopicSelection = () => {
   const handleTransitionComplete = useCallback(() => {
     if (selectedForTransition) {
       setSelectedTopic(selectedForTransition);
-      if (creationType === "video") navigate("/video/templates");
-      if (creationType === "image") navigate("/image/templates");
+      navigate("/video/templates");
     }
-  }, [creationType, navigate, selectedForTransition, setSelectedTopic]);
+  }, [navigate, selectedForTransition, setSelectedTopic]);
 
   return (
     <div className="h-full flex flex-col animate-fade-in relative">
@@ -254,7 +265,7 @@ export const TopicSelection = () => {
                 每日灵感推荐
               </h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                选择一个热点话题开始您的{creationType === "video" ? "短视频" : "图文"}创作
+                选择一个热点话题开始您的短视频创作
               </p>
             </div>
           </div>
@@ -328,7 +339,10 @@ export const TopicSelection = () => {
               {/* 右侧「新增」：分类 + 可选爆款 */}
               <Button
                 type="button"
-                onClick={() => setNewTopicOpen(true)}
+                onClick={() => {
+                  if (!require_login_first()) return;
+                  setNewTopicOpen(true);
+                }}
                 className="h-10 gradient-brand text-primary-foreground gap-2 shadow-glow-primary hover:shadow-xl transition-shadow"
                 data-testid="topic-add-button"
               >
@@ -468,6 +482,7 @@ export const TopicSelection = () => {
                           )}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (!require_login_first()) return;
                             setEditTopic(topic);
                             setEditOpen(true);
                           }}
@@ -475,6 +490,7 @@ export const TopicSelection = () => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (!require_login_first()) return;
                               setEditTopic(topic);
                               setEditOpen(true);
                             }

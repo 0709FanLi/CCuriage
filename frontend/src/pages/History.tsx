@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Video, Image, ArrowLeft } from "lucide-react";
+import { Video, ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,12 +12,12 @@ import { FloatingParticles } from "@/components/ui/FloatingParticles";
 import { GlowingOrb } from "@/components/ui/GlowingOrb";
 import type { CreationHistoryItem } from "@/types/history";
 import { useAuthStore } from "@/features/auth/store";
-import { list_image_history, list_video_drafts, list_video_history } from "@/features/templated/api";
+import { list_video_drafts, list_video_history } from "@/features/templated/api";
 
 const History = () => {
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"draft" | "video" | "image">("video");
+  const [activeTab, setActiveTab] = useState<"draft" | "video">("video");
   const [tabTouched, setTabTouched] = useState(false);
 
   const token = useAuthStore((s) => s.token) ?? "";
@@ -94,51 +94,19 @@ const History = () => {
     }));
   }, [video_query.data]);
 
-  const image_query = useQuery({
-    queryKey: ["history-images", token],
-    queryFn: () => list_image_history({ limit: 50, offset: 0, token }),
-    enabled: Boolean(token),
-    staleTime: 10_000,
-  });
-
-  const imageItems: CreationHistoryItem[] = useMemo(() => {
-    return (image_query.data ?? []).map((r) => ({
-      id: String(r.id),
-      type: "image",
-      topic: { id: "image", title: "图文海报", category: "image", tags: [] },
-      template: {
-        id: r.template_id ?? "templated",
-        name: r.template_name ?? "图文模板",
-        type: "image",
-        thumbnail: r.thumbnail_url ?? "",
-        description: "",
-      },
-      thumbnail: r.thumbnail_url ?? r.oss_url,
-      title: r.template_name ?? "图文作品",
-      createdAt: new Date(r.created_at),
-      aspectRatio: "9:16",
-      model: "templated",
-      script: "",
-    }));
-  }, [image_query.data]);
-
-  // UX: default to video; fallback to image if video empty.
+  // UX: default to video; fallback to draft if video empty.
   useEffect(() => {
     if (tabTouched) return;
-    if (image_query.isLoading && video_query.isLoading) return;
+    if (video_query.isLoading) return;
     if (videoItems.length > 0) {
       setActiveTab("video");
       return;
     }
     if (draftItems.length > 0) {
       setActiveTab("draft");
-      return;
     }
-    if (imageItems.length > 0) setActiveTab("image");
   }, [
     draftItems.length,
-    imageItems.length,
-    image_query.isLoading,
     tabTouched,
     videoItems.length,
     video_query.isLoading,
@@ -179,10 +147,6 @@ const History = () => {
         });
         return;
       }
-    }
-    if (activeTab === "image") {
-      navigate(`/history/${id}`, { state: { historyType: "image" } });
-      return;
     }
     navigate(`/history/${id}`);
   };
@@ -231,7 +195,7 @@ const History = () => {
                   查看和管理您的所有创作内容
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
                   <div className="text-xs text-muted-foreground mb-1">短视频</div>
                   <div className="text-xl font-semibold text-foreground">
@@ -244,12 +208,6 @@ const History = () => {
                     {draftItems.length}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
-                  <div className="text-xs text-muted-foreground mb-1">图文海报</div>
-                  <div className="text-xl font-semibold text-foreground">
-                    {imageItems.length}
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -259,7 +217,7 @@ const History = () => {
             value={activeTab}
             onValueChange={(v) => {
               setTabTouched(true);
-              setActiveTab(v as "video" | "image" | "draft");
+              setActiveTab(v as "video" | "draft");
             }}
           >
             <TabsList className="mb-8 bg-background/70 border border-border/50 shadow-sm rounded-full px-1 py-1 backdrop-blur">
@@ -280,16 +238,6 @@ const History = () => {
                 草稿
                 <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-background/50">
                   {draftItems.length}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="image"
-                className="gap-2 rounded-full data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
-              >
-                <Image className="w-4 h-4" />
-                图文海报
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-background/50">
-                  {imageItems.length}
                 </span>
               </TabsTrigger>
             </TabsList>
@@ -326,21 +274,6 @@ const History = () => {
               )}
             </TabsContent>
 
-            <TabsContent value="image" className="mt-0">
-              {imageItems.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-center justify-items-center">
-                  {imageItems.map((item) => (
-                    <HistoryCard
-                      key={item.id}
-                      item={item}
-                      onClick={() => handleCardClick(item.id)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState type="image" />
-              )}
-            </TabsContent>
           </Tabs>
         </div>
       </main>
@@ -351,20 +284,14 @@ const History = () => {
   );
 };
 
-const EmptyState = ({ type }: { type: "draft" | "video" | "image" }) => (
+const EmptyState = ({ type }: { type: "draft" | "video" }) => (
   <div className="flex flex-col items-center justify-center py-20 text-center">
     <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-muted/60 to-muted/30 flex items-center justify-center mb-6 shadow-sm border border-border/40">
-      {type === "video" ? (
-        <Video className="w-10 h-10 text-muted-foreground" />
-      ) : type === "draft" ? (
-        <Video className="w-10 h-10 text-muted-foreground" />
-      ) : (
-        <Image className="w-10 h-10 text-muted-foreground" />
-      )}
+      <Video className="w-10 h-10 text-muted-foreground" />
     </div>
     <h3 className="text-lg font-semibold text-foreground mb-2">
       暂无
-      {type === "video" ? "视频" : type === "draft" ? "草稿" : "图文"}创作记录
+      {type === "video" ? "视频" : "草稿"}创作记录
     </h3>
     <p className="text-muted-foreground max-w-md">
       开始创作，您的作品将会显示在这里

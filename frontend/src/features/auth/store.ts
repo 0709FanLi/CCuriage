@@ -16,7 +16,7 @@ type AuthState = {
   isLoading: boolean;
   isSendingCode: boolean;
   isResetting: boolean;
-  sendEmailCode: (args: { email: string; purpose?: string }) => Promise<void>;
+  sendEmailCode: (args: { email: string; purpose?: string }) => Promise<{ message: string }>;
   register: (payload: RegisterRequest) => Promise<AuthTokenResponse>;
   login: (payload: LoginRequest) => Promise<AuthTokenResponse>;
   resetPassword: (payload: ResetPasswordRequest) => Promise<void>;
@@ -34,7 +34,7 @@ export const useAuthStore = create<AuthState>()(
       async sendEmailCode(args) {
         set({ isSendingCode: true });
         try {
-          await send_email_code(args);
+          return await send_email_code(args);
         } finally {
           set({ isSendingCode: false });
         }
@@ -71,7 +71,7 @@ export const useAuthStore = create<AuthState>()(
         set({ user: null, token: null });
         if (options?.redirect) {
           if (typeof window !== "undefined") {
-            window.location.href = "/";
+            window.location.href = "/video/topic";
           }
         }
       },

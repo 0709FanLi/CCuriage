@@ -4,25 +4,24 @@ import { useWorkflow } from "@/context/WorkflowContext";
 import { StepNavigation } from "./StepNavigation";
 import { TopicSelection } from "./TopicSelection";
 import { TemplateSelection } from "./TemplateSelection";
-import { ImageTemplateSelection } from "./ImageTemplateSelection";
 import { TaskCard } from "./TaskCard";
 import { ResultPage } from "./ResultPage";
-import { ImageEditorPanel } from "./ImageEditorPanel";
 import { Logo } from "@/components/Logo";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AuthDialog } from "@/components/auth/AuthDialog";
-import { LoginRequiredDialog } from "@/components/auth/LoginRequiredDialog";
 import { useAuthStore } from "@/features/auth/store";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Sparkles } from "lucide-react";
 
+const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
+
 export const WorkflowLayout = () => {
   const [authOpen, setAuthOpen] = useState(false);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const { currentStep, isNavExpanded, resetWorkflow, creationType, taskCard } = useWorkflow();
   const isLoggedIn = Boolean(useAuthStore((s) => s.user && s.token));
   const navigate = useNavigate();
+  const should_lock_workflow =
+    creationType === "video" && !isLoggedIn && currentStep > 1;
   const is_script_generating = Boolean(
     creationType === "video" && currentStep === 3 && taskCard?.script_generation_inflight
   );
@@ -30,7 +29,7 @@ export const WorkflowLayout = () => {
   const should_block_refresh = useMemo(() => {
     if (creationType === "video") {
       if (currentStep === 1 || currentStep === 2) return true;
-      if (currentStep === 3) return !Boolean(taskCard?.script?.trim());
+      if (currentStep === 3) return !(taskCard?.script?.trim());
       return false;
     }
     if (creationType === "image") {
@@ -74,29 +73,28 @@ export const WorkflowLayout = () => {
     return () => window.removeEventListener("beforeunload", handler);
   }, [should_block_refresh]);
 
+  useEffect(() => {
+    // Treat video workflow as protected: if reached while logged out, prompt login immediately.
+    if (should_lock_workflow) {
+      setAuthOpen(true);
+    }
+  }, [should_lock_workflow]);
+
+  useEffect(() => {
+    const handler = () => setAuthOpen(true);
+    window.addEventListener(WORKFLOW_AUTH_REQUIRED_EVENT, handler);
+    return () => window.removeEventListener(WORKFLOW_AUTH_REQUIRED_EVENT, handler);
+  }, []);
+
   const require_login_then = (path: string) => {
     if (isLoggedIn) {
       navigate(path);
       return;
     }
-    setPendingPath(path);
-    setLoginPromptOpen(true);
+    setAuthOpen(true);
   };
 
   const renderStep = () => {
-    if (creationType === "image") {
-      switch (currentStep) {
-        case 1:
-          return <TopicSelection />;
-        case 2:
-          return <ImageTemplateSelection />;
-        case 3:
-          return <ImageEditorPanel />;
-        default:
-          return <TopicSelection />;
-      }
-    }
-
     switch (currentStep) {
       case 1:
         return <TopicSelection />;
@@ -157,22 +155,29 @@ export const WorkflowLayout = () => {
         </div>
       </main>
 
-      {/* Auth Dialog */}
-      <LoginRequiredDialog
-        open={loginPromptOpen}
-        onOpenChange={setLoginPromptOpen}
-        onLogin={() => setAuthOpen(true)}
-      />
+      {should_lock_workflow ? (
+        <div className="fixed inset-x-0 top-16 bottom-0 z-40 bg-background/70 backdrop-blur-sm">
+          <div className="h-full w-full flex items-center justify-center px-6">
+            <div className="w-full max-w-md rounded-2xl border border-border/50 bg-card/90 p-6 text-center shadow-xl">
+              <div className="text-base font-semibold">请先登录后继续创作</div>
+              <div className="mt-2 text-sm text-muted-foreground">
+                未登录访问受保护路由时，需要先完成登录。
+              </div>
+              <button
+                type="button"
+                className="mt-5 h-10 px-5 rounded-xl gradient-brand text-primary-foreground font-medium"
+                onClick={() => setAuthOpen(true)}
+              >
+                去登录
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <AuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
-        onLoginSuccess={() => {
-          if (!pendingPath) return;
-          const target = pendingPath;
-          setPendingPath(null);
-          navigate(target);
-        }}
       />
 
       {/* Global overlay: block all interactions while generating script */}

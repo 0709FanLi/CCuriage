@@ -25,6 +25,7 @@ const initialState: WorkflowState = {
     script_prompt: "",
     script_prompt_loaded: false,
     script_generation_inflight: false,
+    generation_locked: false,
     draft_id: null,
     draft_key: null,
     assets: [],

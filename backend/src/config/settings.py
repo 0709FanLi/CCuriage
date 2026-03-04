@@ -139,7 +139,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices('GEMINI_BASE_URL', 'APP_GEMINI_BASE_URL'),
     )
     gemini_timeout_seconds: int = Field(
-        default=300,
+        default=600,
         validation_alias=AliasChoices('GEMINI_TIMEOUT', 'APP_GEMINI_TIMEOUT'),
     )
 

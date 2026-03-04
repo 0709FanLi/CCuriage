@@ -713,7 +713,7 @@ export const ResultPage = (props?: {
               <span className="text-gradient">AI 创作中</span>
             </h3>
             <p className="text-muted-foreground">
-              {creationType === "video" ? status_text : "正在生成您的图文内容"}
+              {status_text}
             </p>
             <div className="flex justify-center gap-2 mt-6">
               {[0, 1, 2, 3, 4].map((i) => (

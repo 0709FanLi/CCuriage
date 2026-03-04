@@ -25,6 +25,7 @@ export interface TaskCard {
   script_prompt?: string;
   script_prompt_loaded?: boolean;
   script_generation_inflight?: boolean;
+  generation_locked?: boolean;
   draft_id?: number | null;
   draft_key?: string | null;
   assets: File[];

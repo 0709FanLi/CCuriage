@@ -379,6 +379,13 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
   ]);
 
   useEffect(() => {
+    return () => {
+      if (!is_script_ready) return;
+      void persist_draft();
+    };
+  }, [is_script_ready, persist_draft]);
+
+  useEffect(() => {
     async function run() {
       if (creationType !== "video") return;
       if (!selectedTopic || !selectedTemplate) return;
@@ -430,6 +437,8 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
     } catch {
       // ignore
     }
+    // Lock upstream edits once generation starts.
+    updateTaskCard({ generation_locked: true });
     setCurrentStep(4);
     if (creationType === "video") navigate("/video/result");
   };
@@ -759,13 +768,13 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
                   size="sm"
                   className="h-8 px-3 gap-2"
                   onClick={() => {
+                    const current_prompt =
+                      taskCard.script_prompt && taskCard.script_prompt.trim()
+                        ? taskCard.script_prompt
+                        : build_default_prompt;
+                    setPromptDraft(current_prompt);
+                    setPromptDialogOpen(true);
                     if (!token) {
-                      const current_prompt =
-                        taskCard.script_prompt && taskCard.script_prompt.trim()
-                          ? taskCard.script_prompt
-                          : build_default_prompt;
-                      setPromptDraft(current_prompt);
-                      setPromptDialogOpen(true);
                       return;
                     }
                     void (async () => {
@@ -774,14 +783,12 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
                         const effective = latest && latest.trim() ? latest : build_default_prompt;
                         updateTaskCard({ script_prompt: effective });
                         setPromptDraft(effective);
-                        setPromptDialogOpen(true);
                       } catch {
                         const fallback =
                           taskCard.script_prompt && taskCard.script_prompt.trim()
                             ? taskCard.script_prompt
                             : build_default_prompt;
                         setPromptDraft(fallback);
-                        setPromptDialogOpen(true);
                       }
                     })();
                   }}
@@ -908,6 +915,7 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
                 </Button>
                 <Button
                   type="button"
+                  data-testid="script-prompt-save"
                   onClick={() => {
                     if (!token) {
                       toast({ title: "未登录", description: "请先登录后再保存提示词" });

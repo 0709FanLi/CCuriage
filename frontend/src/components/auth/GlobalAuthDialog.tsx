@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { AuthDialog } from "@/components/auth/AuthDialog";
+import { useNavigate } from "react-router-dom";
 
 const AUTH_REQUIRED_EVENT = "ccuriage:auth-required";
 
 export const GlobalAuthDialog = () => {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -18,7 +20,7 @@ export const GlobalAuthDialog = () => {
       onOpenChange={setOpen}
       onLoginSuccess={() => {
         setOpen(false);
-        window.location.reload();
+        navigate("/video/topic");
       }}
     />
   );

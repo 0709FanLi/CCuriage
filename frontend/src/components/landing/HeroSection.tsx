@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Video, Image, Sparkles, Zap, Brain, ArrowRight } from "lucide-react";
+import { Video, Sparkles, Zap, Brain, ArrowRight } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AuthDialog } from "@/components/auth/AuthDialog";
@@ -15,7 +15,6 @@ export const HeroSection = () => {
   const { setCreationType } = useWorkflow();
   const [authOpen, setAuthOpen] = useState(false);
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const isLoggedIn = Boolean(useAuthStore((s) => s.user && s.token));
@@ -28,7 +27,6 @@ export const HeroSection = () => {
       navigate(path);
       return;
     }
-    setPendingPath(path);
     setLoginPromptOpen(true);
   };
 
@@ -53,34 +51,14 @@ export const HeroSection = () => {
     })();
   };
 
-  const require_login_then_image_workflow = () => {
-    if (!isLoggedIn) {
-      setPendingPath("__workflow_image__");
-      setAuthOpen(true);
-      return;
-    }
-    void (async () => {
-      try {
-        if (!current_token) throw new Error("Missing token");
-        await get_auth_me(current_token);
-        setCreationType("image");
-        navigate("/image/topic");
-      } catch {
-        logout();
-        setPendingPath("__workflow_image__");
-        setAuthOpen(true);
-      }
-    })();
-  };
-
   useEffect(() => {
-    const from = (location.state as any)?.from as string | undefined;
+    const from_state = location.state as { from?: string } | null;
+    const from = from_state?.from;
     if (!from) return;
     if (handledFromRef.current) return;
-    if (!from.startsWith("/history") && !from.startsWith("/image")) return;
+    if (!from.startsWith("/history")) return;
     if (isLoggedIn) return;
     handledFromRef.current = true;
-    setPendingPath(from);
     setLoginPromptOpen(true);
   }, [isLoggedIn, location.state]);
 
@@ -151,7 +129,7 @@ export const HeroSection = () => {
 
           {/* Action Cards */}
           <div
-            className="grid md:grid-cols-2 gap-5 max-w-3xl mx-auto animate-fade-in"
+            className="grid md:grid-cols-1 gap-5 max-w-xl mx-auto animate-fade-in"
             style={{ animationDelay: "300ms" }}
           >
             {/* Video Card */}
@@ -191,37 +169,6 @@ export const HeroSection = () => {
               </div>
             </button>
 
-            {/* Image Card */}
-            <button
-              onClick={require_login_then_image_workflow}
-              className="group relative text-left overflow-hidden rounded-xl border border-border/50 bg-gradient-to-br from-card/85 via-card/55 to-accent/10 backdrop-blur-md shadow-lg hover:shadow-2xl hover:border-accent/50 transition-all duration-300 p-5 hover:-translate-y-1"
-            >
-              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent/20 via-transparent to-purple-500/15" />
-              </div>
-              <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 group-hover:ring-accent/30 transition-colors pointer-events-none" />
-              <div className="relative z-10">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-purple-500 flex items-center justify-center mb-4 shadow-lg group-hover:shadow-accent/30 transition-shadow">
-                  <Image className="w-6 h-6 text-primary-foreground" />
-                </div>
-                <h3 className="text-xl font-bold text-foreground mb-2 group-hover:bg-gradient-to-r group-hover:from-accent group-hover:to-purple-500 group-hover:bg-clip-text group-hover:text-transparent transition-all duration-300">
-                  创作图文海报
-                </h3>
-                <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-                  专业合规的医疗健康图文内容设计，高效传播
-                </p>
-                <div className="flex items-center gap-2 text-accent">
-                  <span className="text-sm font-medium">开始创作</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </div>
-
-              {/* Decorative Elements */}
-              <div className="absolute bottom-3 right-3 opacity-30 group-hover:opacity-60 transition-opacity">
-                <div className="w-12 h-12 border-2 border-accent/50 rounded-lg transform rotate-12" />
-                <div className="w-8 h-8 border-2 border-purple-500/50 rounded-lg transform -rotate-6 -translate-y-4 translate-x-2" />
-              </div>
-            </button>
           </div>
 
           {/* Feature Tags */}
@@ -258,22 +205,6 @@ export const HeroSection = () => {
       <AuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
-        onLoginSuccess={() => {
-          if (!pendingPath) return;
-          const target = pendingPath;
-          setPendingPath(null);
-          if (target === "__workflow_video__") {
-            setCreationType("video");
-            navigate("/video/topic");
-            return;
-          }
-          if (target === "__workflow_image__") {
-            setCreationType("image");
-            navigate("/image/topic");
-            return;
-          }
-          navigate(target);
-        }}
       />
     </div>
   );

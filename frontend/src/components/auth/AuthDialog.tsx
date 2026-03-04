@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import { ApiError } from "@/shared/api/errors";
 import { useAuthStore } from "@/features/auth/store";
+import { useNavigate } from "react-router-dom";
 
 interface AuthDialogProps {
   open: boolean;
@@ -23,6 +24,7 @@ interface AuthDialogProps {
 type AuthMode = "login" | "register";
 
 export const AuthDialog = ({ open, onOpenChange, onLoginSuccess }: AuthDialogProps) => {
+  const navigate = useNavigate();
   const [mode, setMode] = useState<AuthMode>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -217,11 +219,21 @@ export const AuthDialog = ({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
         }
         await login({ email: trimmedEmail, password });
         toast.success("登录成功");
-        onLoginSuccess?.();
+        if (onLoginSuccess) {
+          onLoginSuccess();
+        } else {
+          navigate("/video/topic");
+        }
         onOpenChange(false);
       }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (mode === "login" && error.status === 401) {
+          setFieldErrors((prev) => ({ ...prev, password: "账号或密码错误" }));
+          passwordInputRef.current?.focus();
+          show_api_error("账号或密码错误");
+          return;
+        }
         show_api_error(error.detail);
       } else {
         toast.error("请求失败，请稍后重试");
@@ -243,9 +255,11 @@ export const AuthDialog = ({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
       return;
     }
     try {
-      await sendEmailCode({ email: trimmedEmail, purpose: "register" });
-      toast.success("验证码已发送到邮箱");
-      setCooldownLeft(60);
+      const resp = await sendEmailCode({ email: trimmedEmail, purpose: "register" });
+      if (resp.message?.includes("已发送")) {
+        toast.success("验证码已发送到邮箱");
+        setCooldownLeft(60);
+      }
       emailCodeInputRef.current?.focus();
     } catch (error) {
       if (error instanceof ApiError) {
@@ -270,12 +284,19 @@ export const AuthDialog = ({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
       return;
     }
     try {
-      await sendEmailCode({ email: trimmedEmail, purpose: "reset_password" });
-      toast.success("验证码已发送到邮箱");
-      setResetCooldownLeft(60);
-      resetEmailCodeInputRef.current?.focus();
+      const resp = await sendEmailCode({ email: trimmedEmail, purpose: "reset_password" });
+      if (resp.message?.includes("已发送")) {
+        toast.success("验证码已发送到邮箱");
+        setResetCooldownLeft(60);
+        resetEmailCodeInputRef.current?.focus();
+      }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.detail.includes("未注册")) {
+          setResetCooldownLeft(0);
+          setResetFieldErrors((prev) => ({ ...prev, email: "该邮箱未注册" }));
+          resetEmailInputRef.current?.focus();
+        }
         show_api_error(error.detail);
       } else {
         toast.error("发送失败，请稍后重试");

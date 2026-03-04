@@ -22,3 +22,11 @@ class NotFoundError(AppError):
 class ValidationError(AppError):
     """Raised when business validation fails."""
 
+
+class ServiceUnavailableError(AppError):
+    """Raised when a dependent service is unavailable."""
+
+
+class UpstreamTimeoutError(AppError):
+    """Raised when an upstream service request times out."""
+

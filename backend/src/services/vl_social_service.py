@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -13,6 +14,8 @@ from schemas.vl_social import (
     SocialTitles,
 )
 from utils.exceptions import AppError
+
+logger = logging.getLogger(__name__)
 
 
 class VLSocialServiceError(AppError):
@@ -122,12 +125,30 @@ class VLSocialService:
 
         user_prompt = f'{context}\n{title_strategy}\n\n{caption_strategy}\n\n{output_spec}'
 
-        raw_text = await llm_service.generate_text(
-            model=model,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            enable_search=False,
-        )
+        # Prefer Gemini for richer social copy, but always fallback to DeepSeek
+        # when Gemini times out or fails.
+        used_model = model
+        if model.startswith('gemini-3'):
+            raw_text, used_model = await llm_service.generate_text_with_fallback(
+                primary_model=model,
+                fallback_model='deepseek-reasoner',
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                enable_search=False,
+            )
+            if used_model != model:
+                logger.warning(
+                    'Social-kit fallback triggered: primary=%s fallback=%s',
+                    model,
+                    used_model,
+                )
+        else:
+            raw_text = await llm_service.generate_text(
+                model=model,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                enable_search=False,
+            )
 
         parsed = _best_effort_parse_json(raw_text)
         if not parsed:
@@ -162,7 +183,7 @@ class VLSocialService:
             titles=titles,
             caption=caption,
             tags=tags_list,
-            used_model=model,
+            used_model=used_model,
             raw=raw_text,
         )
 
