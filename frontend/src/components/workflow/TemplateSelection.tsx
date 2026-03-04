@@ -62,7 +62,7 @@ export const TemplateSelection = () => {
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
     queryFn: ({ pageParam }) =>
-      list_medeo_recipes_page({ limit: 30, order: "desc", cursor: pageParam ?? null }),
+      list_medeo_recipes_page({ limit: 20, order: "desc", cursor: pageParam ?? null }),
     initialPageParam: null as string | null,
     getNextPageParam: (last, all_pages) => {
       if (!last.has_more) return null;
