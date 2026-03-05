@@ -18,16 +18,37 @@ const gradients = [
   "from-accent/15 to-purple/25",
   "from-purple/15 to-primary/25",
 ];
+const skeletonHeights = [
+  "h-56",
+  "h-72",
+  "h-64",
+  "h-80",
+  "h-60",
+  "h-72",
+  "h-52",
+  "h-68",
+];
 
 function TemplatePreviewMedia(props: {
   thumbnail: string;
   alt: string;
+  priority?: boolean;
+  onReady?: () => void;
 }) {
-  const { thumbnail, alt } = props;
+  const { thumbnail, alt, priority = false, onReady } = props;
   return (
     <div>
       {thumbnail ? (
-        <img alt={alt} src={thumbnail} className="block w-full h-auto" loading="lazy" />
+        <img
+          alt={alt}
+          src={thumbnail}
+          className="block w-full h-auto"
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
+          onLoad={onReady}
+          onError={onReady}
+        />
       ) : (
         <div className="w-full min-h-64" />
       )}
@@ -55,6 +76,9 @@ export const TemplateSelection = () => {
     "landscape"
   );
   const [mediaAspectRatio, setMediaAspectRatio] = useState<number | null>(null);
+  const [initialVisualReady, setInitialVisualReady] = useState(false);
+  const [initialLoadedCount, setInitialLoadedCount] = useState(0);
+  const initialLoadedIdsRef = useRef<Set<string>>(new Set());
   const hasPreviewVideo = Boolean(
     recipePreview?.videoUrl || recipePreview?.highlightVideoUrl
   );
@@ -130,6 +154,54 @@ export const TemplateSelection = () => {
   const has_user_scrolled_ref = useRef(false);
   const last_fetch_done_at_ref = useRef(0);
   const LOAD_MORE_COOLDOWN_MS = 2000;
+  const initial_batch_ids = useMemo(
+    () => templates.slice(0, 8).map((t) => t.id),
+    [templates]
+  );
+  const initial_batch_id_set = useMemo(
+    () => new Set(initial_batch_ids),
+    [initial_batch_ids]
+  );
+  const initial_batch_signature = initial_batch_ids.join("|");
+
+  useEffect(() => {
+    if (recipes_query.isLoading) return;
+    if (!templates.length) {
+      setInitialVisualReady(true);
+      return;
+    }
+    initialLoadedIdsRef.current = new Set();
+    setInitialLoadedCount(0);
+    setInitialVisualReady(false);
+  }, [initial_batch_signature, recipes_query.isLoading, templates.length]);
+
+  useEffect(() => {
+    if (recipes_query.isLoading) return;
+    if (!templates.length) return;
+    if (initialVisualReady) return;
+    const timer = window.setTimeout(() => {
+      setInitialVisualReady(true);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [initialVisualReady, recipes_query.isLoading, templates.length]);
+
+  useEffect(() => {
+    if (recipes_query.isLoading) return;
+    if (!initial_batch_ids.length) return;
+    if (initialLoadedCount >= initial_batch_ids.length) {
+      setInitialVisualReady(true);
+    }
+  }, [initialLoadedCount, initial_batch_ids.length, recipes_query.isLoading]);
+
+  const mark_template_media_ready = useCallback(
+    (template_id: string) => {
+      if (!initial_batch_id_set.has(template_id)) return;
+      if (initialLoadedIdsRef.current.has(template_id)) return;
+      initialLoadedIdsRef.current.add(template_id);
+      setInitialLoadedCount((prev) => prev + 1);
+    },
+    [initial_batch_id_set]
+  );
 
   useEffect(() => {
     const root = scroll_ref.current;
@@ -393,101 +465,126 @@ export const TemplateSelection = () => {
             <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="columns-2 gap-4 sm:columns-3 lg:columns-4">
-            {templates.map((template, index) => (
+          <div className="relative">
             <div
-              key={template.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => handleOpenRecipe(template)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleOpenRecipe(template);
-                }
-              }}
-              onMouseEnter={() => setHoveredId(template.id)}
-              onMouseLeave={() => setHoveredId(null)}
               className={cn(
-                "group relative mb-4 break-inside-avoid rounded-2xl text-left transition-all duration-300",
-                "animate-slide-up focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                selectedTemplate?.id === template.id
-                  ? "bg-gradient-to-br from-primary via-accent to-purple p-[2px]"
-                  : "bg-transparent"
+                "columns-2 gap-4 sm:columns-3 lg:columns-4 transition-opacity duration-150",
+                !initialVisualReady && "opacity-0"
               )}
-              style={{ animationDelay: `${index * 80}ms` }}
-              aria-label={`选择模板：${template.name}`}
             >
+              {templates.map((template, index) => (
               <div
+                key={template.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleOpenRecipe(template)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleOpenRecipe(template);
+                  }
+                }}
+                onMouseEnter={() => setHoveredId(template.id)}
+                onMouseLeave={() => setHoveredId(null)}
                 className={cn(
-                  "relative rounded-[14px] overflow-hidden bg-card transition-all duration-300",
-                  selectedTemplate?.id === template.id && "shadow-card-hover"
+                  "group relative mb-4 break-inside-avoid rounded-2xl text-left transition-all duration-300",
+                  "animate-slide-up focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selectedTemplate?.id === template.id
+                    ? "bg-gradient-to-br from-primary via-accent to-purple p-[2px]"
+                    : "bg-transparent"
                 )}
+                style={{ animationDelay: `${index * 80}ms` }}
+                aria-label={`选择模板：${template.name}`}
               >
-                {/* Selected Indicator */}
-                {selectedTemplate?.id === template.id && (
-                  <div className="absolute top-3 right-3 w-7 h-7 rounded-full gradient-brand flex items-center justify-center shadow-glow-primary animate-scale-in">
-                    <Check className="w-4 h-4 text-primary-foreground" />
-                  </div>
-                )}
-
-                {/* Cover (masonry/waterfall: let image decide height) */}
                 <div
                   className={cn(
-                    "relative w-full overflow-hidden",
-                    "bg-gradient-to-br",
-                    gradients[index % gradients.length]
+                    "relative rounded-[14px] overflow-hidden bg-card transition-all duration-300",
+                    selectedTemplate?.id === template.id && "shadow-card-hover"
                   )}
                 >
-                  <TemplatePreviewMedia
-                    thumbnail={template.thumbnail}
-                    alt={template.name}
-                  />
-
-                  {/* Badges */}
-                  <div className="absolute top-3 left-3 flex gap-2">
-                    {template.isNew ? (
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-black/55 text-white backdrop-blur">
-                        New
-                      </span>
-                    ) : null}
-                  </div>
-                  {template.isFree ? (
-                    <div className="absolute top-3 right-3">
-                      <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F4D58D] text-black/90">
-                        Free
-                      </span>
+                  {/* Selected Indicator */}
+                  {selectedTemplate?.id === template.id && (
+                    <div className="absolute top-3 right-3 w-7 h-7 rounded-full gradient-brand flex items-center justify-center shadow-glow-primary animate-scale-in">
+                      <Check className="w-4 h-4 text-primary-foreground" />
                     </div>
-                  ) : null}
+                  )}
 
-                  {/* Hover overlay: use this recipe */}
+                  {/* Cover (masonry/waterfall: let image decide height) */}
                   <div
                     className={cn(
-                      "absolute inset-0 transition-opacity duration-200",
-                      hoveredId === template.id ? "opacity-100" : "opacity-0"
+                      "relative w-full overflow-hidden",
+                      "bg-gradient-to-br",
+                      gradients[index % gradients.length]
                     )}
                   >
-                    <div className="absolute inset-0 bg-black/25" />
-                    <div className="absolute inset-x-4 bottom-4">
-                      <Button
-                        type="button"
-                        className="w-full rounded-2xl bg-white/90 backdrop-blur text-black/90 hover:bg-white"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleSelectTemplate(template);
-                        }}
-                      >
-                        Use this recipe ↗
-                      </Button>
+                    <TemplatePreviewMedia
+                      thumbnail={template.thumbnail}
+                      alt={template.name}
+                      priority={index < 8}
+                      onReady={() => mark_template_media_ready(template.id)}
+                    />
+
+                    {/* Badges */}
+                    <div className="absolute top-3 left-3 flex gap-2">
+                      {template.isNew ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-black/55 text-white backdrop-blur">
+                          New
+                        </span>
+                      ) : null}
+                    </div>
+                    {template.isFree ? (
+                      <div className="absolute top-3 right-3">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F4D58D] text-black/90">
+                          Free
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {/* Hover overlay: use this recipe */}
+                    <div
+                      className={cn(
+                        "absolute inset-0 transition-opacity duration-200",
+                        hoveredId === template.id ? "opacity-100" : "opacity-0"
+                      )}
+                    >
+                      <div className="absolute inset-0 bg-black/25" />
+                      <div className="absolute inset-x-4 bottom-4">
+                        <Button
+                          type="button"
+                          className="w-full rounded-2xl bg-white/90 backdrop-blur text-black/90 hover:bg-white"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleSelectTemplate(template);
+                          }}
+                        >
+                          Use this recipe ↗
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Hover glow */}
-                <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-accent/20 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  {/* Hover glow */}
+                  <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-accent/20 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                </div>
               </div>
+            ))}
             </div>
-          ))}
+            {!initialVisualReady && templates.length > 0 ? (
+              <div className="absolute inset-0 z-10 pointer-events-none bg-background/70 backdrop-blur-[1px]">
+                <div className="columns-2 gap-4 sm:columns-3 lg:columns-4">
+                  {[...Array(12)].map((_, i) => (
+                    <div
+                      // eslint-disable-next-line react/no-array-index-key
+                      key={i}
+                      className={cn(
+                        "mb-4 break-inside-avoid rounded-2xl bg-card/90 border border-border/50 animate-pulse",
+                        skeletonHeights[i % skeletonHeights.length]
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
 
