@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useWorkflow } from "@/context/WorkflowContext";
 import { StepNavigation } from "./StepNavigation";
-import { TopicSelection } from "./TopicSelection";
-import { TemplateSelection } from "./TemplateSelection";
-import { TaskCard } from "./TaskCard";
-import { ResultPage } from "./ResultPage";
 import { Logo } from "@/components/Logo";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AuthDialog } from "@/components/auth/AuthDialog";
@@ -14,6 +10,20 @@ import { useNavigate } from "react-router-dom";
 import { Loader2, Sparkles } from "lucide-react";
 
 const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
+const TopicSelection = lazy(() =>
+  import("./TopicSelection").then((m) => ({ default: m.TopicSelection }))
+);
+const TemplateSelection = lazy(() =>
+  import("./TemplateSelection").then((m) => ({ default: m.TemplateSelection }))
+);
+const TaskCard = lazy(() => import("./TaskCard").then((m) => ({ default: m.TaskCard })));
+const ResultPage = lazy(() => import("./ResultPage").then((m) => ({ default: m.ResultPage })));
+
+const StepLoading = () => (
+  <div className="h-full w-full flex items-center justify-center text-muted-foreground">
+    <Loader2 className="w-5 h-5 animate-spin" />
+  </div>
+);
 
 export const WorkflowLayout = () => {
   const [authOpen, setAuthOpen] = useState(false);
@@ -95,18 +105,25 @@ export const WorkflowLayout = () => {
   };
 
   const renderStep = () => {
+    let node;
     switch (currentStep) {
       case 1:
-        return <TopicSelection />;
+        node = <TopicSelection />;
+        break;
       case 2:
-        return <TemplateSelection />;
+        node = <TemplateSelection />;
+        break;
       case 3:
-        return <TaskCard />;
+        node = <TaskCard />;
+        break;
       case 4:
-        return <ResultPage />;
+        node = <ResultPage />;
+        break;
       default:
-        return <TopicSelection />;
+        node = <TopicSelection />;
+        break;
     }
+    return <Suspense fallback={<StepLoading />}>{node}</Suspense>;
   };
 
   return (
@@ -116,6 +133,7 @@ export const WorkflowLayout = () => {
         <div className="container mx-auto px-6 py-3 flex items-center justify-between">
           <Logo
             size="sm"
+            priority
             onClick={() => {
               resetWorkflow();
               navigate("/");

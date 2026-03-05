@@ -42,3 +42,14 @@ window.addEventListener("error", (event) => {
 });
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+const load_non_critical_styles = () => {
+  void import("./effects.css");
+};
+
+if ("requestIdleCallback" in window) {
+  (window as Window & { requestIdleCallback: (cb: () => void, options?: { timeout: number }) => void })
+    .requestIdleCallback(load_non_critical_styles, { timeout: 1500 });
+} else {
+  window.setTimeout(load_non_critical_styles, 800);
+}

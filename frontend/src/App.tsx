@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,9 +7,9 @@ import { BrowserRouter } from "react-router-dom";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import { ThemeProvider } from "@/app/ThemeProvider";
 import { AppRouter } from "@/app/router";
-import { GlobalAuthDialog } from "@/components/auth/GlobalAuthDialog";
 
 const queryClient = new QueryClient();
+const GlobalAuthDialog = lazy(() => import("@/components/auth/GlobalAuthDialog").then((m) => ({ default: m.GlobalAuthDialog })));
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -18,7 +19,9 @@ const App = () => (
         <Sonner />
         <ErrorBoundary>
           <BrowserRouter>
-            <GlobalAuthDialog />
+            <Suspense fallback={null}>
+              <GlobalAuthDialog />
+            </Suspense>
             <AppRouter />
           </BrowserRouter>
         </ErrorBoundary>
