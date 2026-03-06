@@ -26,3 +26,8 @@ docs/monitoring_recommendations.md
 docs/check1.md
 docs/内容工具产品功能 Checklist.功能测试清单.xlsx
 docs/图文功能临时隐藏恢复指南.md
+
+
+perf/
+docs/监控接入清单.md
+docs/压测接口业务功能说明.md

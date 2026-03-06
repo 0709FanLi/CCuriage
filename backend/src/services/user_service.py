@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import anyio
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,7 +43,8 @@ class UserService:
         if existing is not None:
             raise ValidationError('该邮箱已注册')
 
-        user = User(email=email, password_hash=hash_password(password), is_admin=False)
+        password_hash = await anyio.to_thread.run_sync(hash_password, password)
+        user = User(email=email, password_hash=password_hash, is_admin=False)
         session.add(user)
         try:
             await session.commit()
@@ -71,7 +73,10 @@ class UserService:
         user = await self._user_repository.get_by_email(session=session, email=email)
         if user is None:
             raise AuthenticationError('账号或密码错误')
-        if not verify_password(password=password, password_hash=user.password_hash):
+        is_valid = await anyio.to_thread.run_sync(
+            verify_password, password, user.password_hash
+        )
+        if not is_valid:
             raise AuthenticationError('账号或密码错误')
 
         token = create_access_token(subject=str(user.id))
@@ -102,7 +107,7 @@ class UserService:
         if user is None:
             raise ValidationError('该邮箱未注册')
 
-        user.password_hash = hash_password(password)
+        user.password_hash = await anyio.to_thread.run_sync(hash_password, password)
         session.add(user)
         await session.commit()
         await session.refresh(user)

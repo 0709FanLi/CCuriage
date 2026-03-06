@@ -7,8 +7,8 @@ from datetime import timezone
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.auth_dependencies import get_current_user
-from api.dependencies import get_db_session
+from api.auth_dependencies import get_current_user, get_current_user_readonly
+from api.dependencies import get_db_session, get_db_session_readonly
 from db.models.user import User
 from schemas.templated import (
     CreateVideoHistoryRequest,
@@ -217,7 +217,6 @@ async def create_video_draft(
             asset_sources=payload.asset_sources,
             reference_urls=payload.reference_urls,
         )
-    await session.commit()
     row = await video_draft_service.get_by_id(
         session=session, record_id=int(row.id), user_id=int(user.id)
     )
@@ -265,7 +264,6 @@ async def update_video_draft(
         asset_sources=payload.asset_sources,
         reference_urls=payload.reference_urls,
     )
-    await session.commit()
     row = await video_draft_service.get_by_id(
         session=session, record_id=int(row.id), user_id=int(user.id)
     )
@@ -292,8 +290,8 @@ async def update_video_draft(
 async def list_video_drafts(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
+    user: User = Depends(get_current_user_readonly),
+    session: AsyncSession = Depends(get_db_session_readonly),
 ) -> TemplatedEnvelope:
     """List video drafts for current user."""
 

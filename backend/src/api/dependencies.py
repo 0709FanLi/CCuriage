@@ -33,3 +33,17 @@ async def get_db_session() -> AsyncIterator[AsyncSession]:
             await session.rollback()
             raise
 
+
+async def get_db_session_readonly() -> AsyncIterator[AsyncSession]:
+    """Provide a request-scoped DB session for read-only access.
+
+    This dependency never commits. It rolls back at the end of the request to
+    close any implicit transaction started by SELECT statements.
+    """
+
+    async for session in get_async_session():
+        try:
+            yield session
+        finally:
+            await session.rollback()
+

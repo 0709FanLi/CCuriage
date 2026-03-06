@@ -57,10 +57,10 @@ export const STEP_LABELS: Record<WorkflowStep, string> = {
 
 export const TOPIC_CATEGORIES = [
   { id: "recommended", label: "推荐" },
-  { id: "people", label: "长寿人物" },
-  { id: "behavior", label: "行为抗衰" },
-  { id: "medical", label: "医疗抗衰" },
-  { id: "nutrition", label: "营养抗衰" },
-  { id: "device", label: "器械抗衰" },
+  { id: "people", label: "健康人物" },
+  { id: "behavior", label: "行为健康" },
+  { id: "medical", label: "医疗健康" },
+  { id: "nutrition", label: "营养健康" },
+  { id: "device", label: "健康器械" },
   { id: "custom", label: "自定义" },
 ] as const;

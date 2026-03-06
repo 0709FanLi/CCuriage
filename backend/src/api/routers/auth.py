@@ -7,7 +7,7 @@ import logging
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.auth_dependencies import get_current_user
+from api.auth_dependencies import get_current_user, get_current_user_readonly
 from api.dependencies import get_db_session
 from schemas.auth import (
     AuthTokenResponse,
@@ -30,7 +30,9 @@ logger = logging.getLogger(__name__)
 
 
 @router.get('/me', response_model=UserPublic)
-async def me(user=Depends(get_current_user)) -> UserPublic:  # type: ignore[no-untyped-def]
+async def me(
+    user=Depends(get_current_user_readonly),
+) -> UserPublic:  # type: ignore[no-untyped-def]
     """Get current user info (token validation)."""
 
     return UserPublic(id=user.id, email=user.email, is_admin=user.is_admin)

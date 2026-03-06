@@ -78,7 +78,6 @@ async def create_topic(
         source_ref=payload.link_url,
         user_id=int(user.id),
     )
-    await session.commit()
     return TopicPublic(
         id=topic.id,
         title=topic.title,

@@ -21,11 +21,11 @@ import type { TopicCategory, TopicCreateRequest } from "@/features/topics/types"
 type AllowedCategory = Exclude<TopicCategory, "recommended" | "custom">;
 
 const CATEGORY_OPTIONS: Array<{ value: AllowedCategory; label: string }> = [
-  { value: "people", label: "长寿人物" },
-  { value: "behavior", label: "行为抗衰" },
-  { value: "medical", label: "医疗抗衰" },
-  { value: "device", label: "器械抗衰" },
-  { value: "nutrition", label: "营养抗衰" },
+  { value: "people", label: "健康人物" },
+  { value: "behavior", label: "行为健康" },
+  { value: "medical", label: "医疗健康" },
+  { value: "device", label: "健康器械" },
+  { value: "nutrition", label: "营养健康" },
 ];
 
 type NewTopicDialogProps = {
