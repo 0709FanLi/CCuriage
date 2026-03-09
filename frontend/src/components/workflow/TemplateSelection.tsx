@@ -83,6 +83,18 @@ export const TemplateSelection = () => {
     recipePreview?.videoUrl || recipePreview?.highlightVideoUrl
   );
 
+  const [colCount, setColCount] = useState(4);
+  useEffect(() => {
+    const updateCols = () => {
+      if (window.innerWidth >= 1024) setColCount(4);
+      else if (window.innerWidth >= 640) setColCount(3);
+      else setColCount(2);
+    };
+    updateCols();
+    window.addEventListener("resize", updateCols);
+    return () => window.removeEventListener("resize", updateCols);
+  }, []);
+
   const recipes_query = useInfiniteQuery({
     queryKey: ["medeo-recipes"],
     queryFn: ({ pageParam }) =>
@@ -166,14 +178,14 @@ export const TemplateSelection = () => {
 
   useEffect(() => {
     if (recipes_query.isLoading) return;
-    if (!templates.length) {
+    if (!initial_batch_ids.length) {
       setInitialVisualReady(true);
       return;
     }
     initialLoadedIdsRef.current = new Set();
     setInitialLoadedCount(0);
     setInitialVisualReady(false);
-  }, [initial_batch_signature, recipes_query.isLoading, templates.length]);
+  }, [initial_batch_signature, recipes_query.isLoading, initial_batch_ids.length]);
 
   useEffect(() => {
     if (recipes_query.isLoading) return;
@@ -468,13 +480,17 @@ export const TemplateSelection = () => {
           <div className="relative">
             <div
               className={cn(
-                "columns-2 gap-4 sm:columns-3 lg:columns-4 transition-opacity duration-150",
+                "flex gap-4 transition-opacity duration-150",
                 !initialVisualReady && "opacity-0"
               )}
             >
-              {templates.map((template, index) => (
-              <div
-                key={template.id}
+              {Array.from({ length: colCount }).map((_, colIndex) => (
+                <div key={colIndex} className="flex-1 flex flex-col gap-4">
+                  {templates.filter((_, i) => i % colCount === colIndex).map((template, localIdx) => {
+                    const originalIndex = templates.findIndex(t => t.id === template.id);
+                    return (
+                      <div
+                        key={template.id}
                 role="button"
                 tabIndex={0}
                 onClick={() => handleOpenRecipe(template)}
@@ -493,7 +509,7 @@ export const TemplateSelection = () => {
                     ? "bg-gradient-to-br from-primary via-accent to-purple p-[2px]"
                     : "bg-transparent"
                 )}
-                style={{ animationDelay: `${index * 80}ms` }}
+                style={{ animationDelay: `${originalIndex * 80}ms` }}
                 aria-label={`选择模板：${template.name}`}
               >
                 <div
@@ -514,13 +530,13 @@ export const TemplateSelection = () => {
                     className={cn(
                       "relative w-full overflow-hidden",
                       "bg-gradient-to-br",
-                      gradients[index % gradients.length]
+                      gradients[originalIndex % gradients.length]
                     )}
                   >
                     <TemplatePreviewMedia
                       thumbnail={template.thumbnail}
                       alt={template.name}
-                      priority={index < 8}
+                      priority={originalIndex < 8}
                       onReady={() => mark_template_media_ready(template.id)}
                     />
 
@@ -567,7 +583,10 @@ export const TemplateSelection = () => {
                   <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-accent/20 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                 </div>
               </div>
-            ))}
+                    );
+                  })}
+                </div>
+              ))}
             </div>
             {!initialVisualReady && templates.length > 0 ? (
               <div className="absolute inset-0 z-10 pointer-events-none bg-background/70 backdrop-blur-[1px]">
