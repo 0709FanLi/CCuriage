@@ -17,7 +17,9 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="/opt/ccuriage"
-DOMAIN="https://content.curiage.com"
+DOMAIN_HOST="content.curiage.com"
+DOMAIN_URL="https://${DOMAIN_HOST}"
+CERT_RENEW_THRESHOLD_DAYS=30
 
 log() { printf '%s\n' "$*"; }
 die() { log "[ERROR] $*"; exit 1; }
@@ -255,6 +257,8 @@ DEPLOY="${DEPLOY_DIR}"
 TS="${ts}"
 INCOMING="\${DEPLOY}/.incoming/\${TS}"
 ROLLBACK="\${DEPLOY}/.rollback/\${TS}"
+DOMAIN_HOST="${DOMAIN_HOST}"
+CERT_RENEW_THRESHOLD_DAYS="${CERT_RENEW_THRESHOLD_DAYS}"
 
 rollback() {
   echo "[WARN] rollback..."
@@ -272,6 +276,41 @@ rollback() {
 }
 
 trap rollback ERR
+
+ensure_https_cert() {
+  local cert_path="/etc/letsencrypt/live/\${DOMAIN_HOST}/fullchain.pem"
+  local need_renew="0"
+
+  if ! command -v certbot >/dev/null 2>&1; then
+    echo "[WARN] certbot not found; skip cert auto-renew. install certbot to enable."
+    return 0
+  fi
+
+  if [[ ! -f "\${cert_path}" ]]; then
+    echo "[WARN] cert not found at \${cert_path}; skip renew in deploy script."
+    return 0
+  fi
+
+  local check_seconds
+  check_seconds=\$((CERT_RENEW_THRESHOLD_DAYS * 24 * 3600))
+  if ! openssl x509 -checkend "\${check_seconds}" -noout -in "\${cert_path}" >/dev/null 2>&1; then
+    need_renew="1"
+  fi
+
+  if [[ "\${need_renew}" == "1" ]]; then
+    echo "[INFO] cert expires within \${CERT_RENEW_THRESHOLD_DAYS} days, renewing..."
+    certbot renew --cert-name "\${DOMAIN_HOST}" --quiet --no-random-sleep-on-renew
+  else
+    echo "[INFO] cert valid for more than \${CERT_RENEW_THRESHOLD_DAYS} days."
+  fi
+
+  # Always try reload; harmless if cert unchanged, useful after renew.
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl reload nginx || true
+  else
+    service nginx reload || true
+  fi
+}
 
 # Snapshot current
 if [[ -d "\${DEPLOY}/frontend-dist" ]]; then
@@ -307,17 +346,18 @@ find "\${DEPLOY}" -type f -name ".DS_Store" -delete || true
 cd "\${DEPLOY}"
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml run --rm --no-deps backend bash -lc 'alembic upgrade head'
+ensure_https_cert
 
 # Health
 curl -fsS http://127.0.0.1:8001/health >/dev/null
 curl -fsS http://127.0.0.1:8002/healthz >/dev/null
 curl -fsS http://127.0.0.1:8002/readyz >/dev/null
-curl -kfsS ${DOMAIN}/api/healthz >/dev/null
+curl -kfsS ${DOMAIN_URL}/api/healthz >/dev/null
 
-echo "[INFO] deploy ok: ${DOMAIN}"
+echo "[INFO] deploy ok: ${DOMAIN_URL}"
 EOF
 
-  log "[INFO] deploy completed: ${DOMAIN}"
+  log "[INFO] deploy completed: ${DOMAIN_URL}"
 }
 
 main() {

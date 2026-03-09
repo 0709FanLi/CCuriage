@@ -10,7 +10,12 @@ import re
 from typing import Any, Literal
 
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import (
+    retry,
+    retry_if_not_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from config.settings import get_settings
 from utils.exceptions import AppError
@@ -20,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 class LLMServiceError(AppError):
     """Raised when LLM call fails."""
+
+
+class LLMServiceNonRetryableError(LLMServiceError):
+    """Raised when error should trigger immediate fallback."""
 
 
 def _strip_think(text: str) -> str:
@@ -42,7 +51,11 @@ def _extract_openai_text(payload: dict[str, Any]) -> str:
 class LLMService:
     """Unified LLM routing service."""
 
-    @retry(stop=stop_after_attempt(2), wait=wait_exponential(min=1, max=8))
+    @retry(
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(min=1, max=8),
+        retry=retry_if_not_exception_type(LLMServiceNonRetryableError),
+    )
     async def _call_openai_compat(
         self,
         *,
@@ -64,6 +77,10 @@ class LLMService:
                 json=payload,
             )
             if resp.status_code >= 400:
+                if resp.status_code >= 500:
+                    raise LLMServiceNonRetryableError(
+                        f'LLM 调用失败 status={resp.status_code} body={resp.text[:500]}'
+                    )
                 raise LLMServiceError(
                     f'LLM 调用失败 status={resp.status_code} body={resp.text[:500]}'
                 )
