@@ -211,11 +211,14 @@ export const ResultPage = (props?: {
         if (cached?.hit?.analysis) setAnalysisResult(cached.hit.analysis);
         if (cached?.hit?.socialKit) setSocialKit(cached.hit.socialKit);
         if (cached?.hit?.auditStatus) setAuditStatus(cached.hit.auditStatus);
-        if (!cached?.hit?.analysis) {
-          void run_video_analysis(historyVideoUrl);
-        } else if (!cached?.hit?.socialKit) {
-          void run_social_kit_from_analysis(historyVideoUrl, cached.hit.analysis);
-        }
+        
+        // Do not automatically run video analysis or social kit generation for history videos
+        // if (!cached?.hit?.analysis) {
+        //   void run_video_analysis(historyVideoUrl);
+        // } else if (!cached?.hit?.socialKit) {
+        //   void run_social_kit_from_analysis(historyVideoUrl, cached.hit.analysis);
+        // }
+        
         const audit_ready = Boolean(cached?.hit?.auditStatus);
         const audit_pending = cached?.hit?.auditStatus?.compliant === null;
         const audit_source_ready = Boolean(historyMeta?.source_url);
@@ -812,27 +815,17 @@ export const ResultPage = (props?: {
               <Button
                 size="sm"
                 className="gap-1.5 h-8 px-3 gradient-brand shadow-glow-primary"
-                onClick={async () => {
-                  try {
-                    const response = await fetch(video_url);
-                    if (!response.ok) throw new Error("Network response was not ok");
-                    const blob = await response.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.href = url;
-                    // Try to extract filename from URL or use default
-                    const urlParts = video_url.split("/");
-                    const lastPart = urlParts[urlParts.length - 1];
-                    const filename = lastPart && lastPart.includes(".") ? lastPart.split("?")[0] : "video.mp4";
-                    link.download = filename;
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                    window.URL.revokeObjectURL(url);
-                  } catch (err) {
-                    console.error("Failed to download directly, falling back to open in new tab", err);
-                    window.open(video_url, "_blank", "noreferrer");
-                  }
+                onClick={() => {
+                  const proxyUrl = `/api/files/proxy?url=${encodeURIComponent(video_url)}&download=true`;
+                  const link = document.createElement("a");
+                  link.href = proxyUrl;
+                  const urlParts = video_url.split("/");
+                  const lastPart = urlParts[urlParts.length - 1];
+                  const filename = lastPart && lastPart.includes(".") ? lastPart.split("?")[0] : "video.mp4";
+                  link.download = filename;
+                  document.body.appendChild(link);
+                  link.click();
+                  link.remove();
                 }}
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1069,31 +1062,99 @@ export const ResultPage = (props?: {
               <p className="text-sm text-muted-foreground">暂无视频可解析。</p>
             ) : analysisLoading && !analysisResult ? (
               <p className="text-sm text-muted-foreground">解析中，请稍候…</p>
+            ) : !analysisLoading && !analysisResult && !analysisError ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">该视频尚未进行AI深度解析，您可以手动触发解析获取口播文案和爆款内容套件。</p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (!video_url) return;
+                    void (async () => {
+                      setAnalysisResult(null);
+                      setAnalysisError(null);
+                      setAnalysisLoading(true);
+                      setSocialLoading(true);
+                      setSocialError(null);
+                      try {
+                        const resp = await analyze_video({ token, video_url });
+                        setAnalysisResult(resp);
+                        try {
+                          const sk = await generate_social_kit({
+                            token,
+                            video_url,
+                            voiceover_script: resp.voiceover_script,
+                            analysis: resp.analysis || resp.raw,
+                            topic_title: selectedTopic?.title ?? null,
+                            topic_tags: selectedTopic?.tags ?? [],
+                            model: "gemini-3-pro-high",
+                          });
+                          setSocialKit(sk);
+                        } catch (e: unknown) {
+                          const msg = e instanceof Error ? e.message : String(e ?? "生成失败");
+                          setSocialError(msg);
+                          toast({ title: "标题/文案生成失败", description: msg });
+                        } finally {
+                          setSocialLoading(false);
+                        }
+                      } catch (e: unknown) {
+                        const msg = e instanceof Error ? e.message : String(e ?? "解析失败");
+                        setAnalysisError(msg);
+                        toast({ title: "解析失败", description: msg });
+                        setSocialLoading(false);
+                      } finally {
+                        setAnalysisLoading(false);
+                      }
+                    })();
+                  }}
+                >
+                  开始解析
+                </Button>
+              </div>
             ) : analysisError && !analysisResult ? (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">解析失败：{analysisError}</p>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    onClick={() => {
-                      if (!video_url) return;
-                      void (async () => {
-                        setAnalysisOpen(true);
-                        setAnalysisResult(null);
-                        setAnalysisError(null);
-                        setAnalysisLoading(true);
+                  onClick={() => {
+                    if (!video_url) return;
+                    void (async () => {
+                      setAnalysisResult(null);
+                      setAnalysisError(null);
+                      setAnalysisLoading(true);
+                      setSocialLoading(true);
+                      setSocialError(null);
+                      try {
+                        const resp = await analyze_video({ token, video_url });
+                        setAnalysisResult(resp);
                         try {
-                          const resp = await analyze_video({ token, video_url });
-                          setAnalysisResult(resp);
+                          const sk = await generate_social_kit({
+                            token,
+                            video_url,
+                            voiceover_script: resp.voiceover_script,
+                            analysis: resp.analysis || resp.raw,
+                            topic_title: selectedTopic?.title ?? null,
+                            topic_tags: selectedTopic?.tags ?? [],
+                            model: "gemini-3-pro-high",
+                          });
+                          setSocialKit(sk);
                         } catch (e: unknown) {
-                          const msg = e instanceof Error ? e.message : String(e ?? "解析失败");
-                          setAnalysisError(msg);
-                          toast({ title: "解析失败", description: msg });
+                          const msg = e instanceof Error ? e.message : String(e ?? "生成失败");
+                          setSocialError(msg);
+                          toast({ title: "标题/文案生成失败", description: msg });
                         } finally {
-                          setAnalysisLoading(false);
+                          setSocialLoading(false);
                         }
-                      })();
-                    }}
+                      } catch (e: unknown) {
+                        const msg = e instanceof Error ? e.message : String(e ?? "解析失败");
+                        setAnalysisError(msg);
+                        toast({ title: "解析失败", description: msg });
+                        setSocialLoading(false);
+                      } finally {
+                        setAnalysisLoading(false);
+                      }
+                    })();
+                  }}
                   >
                     重试解析
                   </Button>

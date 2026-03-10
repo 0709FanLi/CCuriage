@@ -55,8 +55,18 @@ check_local() {
 }
 
 build_frontend() {
-  log "[INFO] building frontend..."
-  (cd "${REPO_ROOT}/frontend" && npm -s run build)
+  local ver_file="${REPO_ROOT}/VERSION"
+  if [[ ! -f "${ver_file}" ]]; then
+    echo "1.0" > "${ver_file}"
+  fi
+  local current_ver=$(cat "${ver_file}")
+  local new_ver=$(awk "BEGIN {printf \"%.1f\", $current_ver + 0.1}")
+  echo "$new_ver" > "${ver_file}"
+  log "[INFO] Bumped version to ${new_ver}"
+  export VITE_APP_VERSION="${new_ver}"
+
+  log "[INFO] building frontend with VITE_APP_VERSION=${new_ver}..."
+  (cd "${REPO_ROOT}/frontend" && VITE_APP_VERSION="${new_ver}" npm -s run build)
 }
 
 make_backend_env() {

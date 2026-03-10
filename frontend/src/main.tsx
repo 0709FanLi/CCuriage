@@ -43,6 +43,10 @@ window.addEventListener("error", (event) => {
 
 createRoot(document.getElementById("root")!).render(<App />);
 
+// 输出当前应用版本号
+const appVersion = import.meta.env.VITE_APP_VERSION || "1.0";
+console.log(`%c CCuriage Version: ${appVersion} %c`, "background: #1e40af; color: #fff; border-radius: 3px; padding: 2px 4px;", "");
+
 const load_non_critical_styles = () => {
   void import("./effects.css");
 };
