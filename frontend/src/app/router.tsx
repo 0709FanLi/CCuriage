@@ -1,12 +1,18 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute";
 
-const VideoTopic = lazy(() => import("@/pages/VideoTopic"));
-const VideoTemplates = lazy(() => import("@/pages/VideoTemplates"));
-const VideoScript = lazy(() => import("@/pages/VideoScript"));
-const VideoResult = lazy(() => import("@/pages/VideoResult"));
+const videoTopicFactory = () => import("@/pages/VideoTopic");
+const videoTemplatesFactory = () => import("@/pages/VideoTemplates");
+const videoScriptFactory = () => import("@/pages/VideoScript");
+const videoResultFactory = () => import("@/pages/VideoResult");
+
+const VideoTopic = lazy(videoTopicFactory);
+const VideoTemplates = lazy(videoTemplatesFactory);
+const VideoScript = lazy(videoScriptFactory);
+const VideoResult = lazy(videoResultFactory);
+
 const History = lazy(() => import("@/pages/History"));
 const HistoryDetail = lazy(() => import("@/pages/HistoryDetail"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -20,6 +26,23 @@ function PageLoading() {
 }
 
 export function AppRouter() {
+  // 首屏加载完成后，利用空闲时间预加载工作流后续页面的代码包
+  // 这样既不会阻塞首屏渲染，又能避免点击下一步时出现白屏加载
+  useEffect(() => {
+    const preload = () => {
+      videoTopicFactory();
+      videoTemplatesFactory();
+      videoScriptFactory();
+      videoResultFactory();
+    };
+
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(preload);
+    } else {
+      setTimeout(preload, 2000);
+    }
+  }, []);
+
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>
@@ -52,4 +75,5 @@ export function AppRouter() {
     </Suspense>
   );
 }
+
 

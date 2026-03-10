@@ -809,11 +809,34 @@ export const ResultPage = (props?: {
               </Button>
             ) : null}
             {creationType === "video" && video_url ? (
-              <Button asChild size="sm" className="gap-1.5 h-8 px-3 gradient-brand shadow-glow-primary">
-                <a href={video_url} target="_blank" rel="noreferrer">
-                  <Download className="w-3.5 h-3.5" />
-                  下载
-                </a>
+              <Button
+                size="sm"
+                className="gap-1.5 h-8 px-3 gradient-brand shadow-glow-primary"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(video_url);
+                    if (!response.ok) throw new Error("Network response was not ok");
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    // Try to extract filename from URL or use default
+                    const urlParts = video_url.split("/");
+                    const lastPart = urlParts[urlParts.length - 1];
+                    const filename = lastPart && lastPart.includes(".") ? lastPart.split("?")[0] : "video.mp4";
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.URL.revokeObjectURL(url);
+                  } catch (err) {
+                    console.error("Failed to download directly, falling back to open in new tab", err);
+                    window.open(video_url, "_blank", "noreferrer");
+                  }
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                下载
               </Button>
             ) : (
               <Button size="sm" className="gap-1.5 h-8 px-3 gradient-brand shadow-glow-primary" disabled>

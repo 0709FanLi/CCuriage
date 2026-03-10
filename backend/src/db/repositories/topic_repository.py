@@ -122,3 +122,9 @@ class TopicRepository:
         await session.flush()
         return topic
 
+    async def delete_topic(self, session: AsyncSession, topic: Topic) -> None:
+        """Delete a topic."""
+        
+        await session.delete(topic)
+        await session.flush()
+

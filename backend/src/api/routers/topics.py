@@ -116,3 +116,15 @@ async def update_topic(
         link_url=topic.source_ref,
     )
 
+
+@router.delete('/{topic_id}')
+async def delete_topic(
+    topic_id: int,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """Delete a topic."""
+
+    await _topic_service.delete_topic(session=session, topic_id=topic_id)
+    await session.commit()
+    return {'status': 'ok'}
+

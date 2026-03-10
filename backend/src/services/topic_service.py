@@ -100,3 +100,17 @@ class TopicService:
             source_ref=source_ref,
         )
 
+    async def delete_topic(
+        self,
+        session: AsyncSession,
+        *,
+        topic_id: int,
+    ) -> None:
+        """Delete a topic."""
+        
+        topic = await self._repo.get_topic_by_id(session=session, topic_id=topic_id)
+        if not topic:
+            raise NotFoundError(f'topic not found: {topic_id}')
+            
+        await self._repo.delete_topic(session=session, topic=topic)
+

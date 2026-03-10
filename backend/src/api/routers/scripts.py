@@ -60,5 +60,6 @@ async def update_script_prompt(
         user_id=int(user.id),
         prompt=payload.prompt,
     )
+    await session.commit()
     return MedeoEnvelope(code=200, message='success', data=ScriptPromptPublic(prompt=prompt).model_dump())
 

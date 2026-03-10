@@ -152,3 +152,10 @@ export async function update_topic(topic_id: string, payload: TopicUpdateRequest
   };
 }
 
+export async function delete_topic(topic_id: string, token?: string): Promise<void> {
+  await request_json(`/topics/${encodeURIComponent(topic_id)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+

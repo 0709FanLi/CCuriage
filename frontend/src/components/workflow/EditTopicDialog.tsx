@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Save, Settings2, TrendingUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,12 @@ export function EditTopicDialog({
   const [linkUrl, setLinkUrl] = useState(initialLinkUrl ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    setTitle(initialTitle);
+    setIsTrending(initialIsTrending);
+    setLinkUrl(initialLinkUrl ?? "");
+  }, [initialTitle, initialIsTrending, initialLinkUrl, open]);
 
   const trimmed_title = useMemo(() => title.trim(), [title]);
   const trimmed_link = useMemo(() => linkUrl.trim(), [linkUrl]);

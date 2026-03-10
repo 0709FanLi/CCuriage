@@ -82,7 +82,7 @@ export const StepNavigation = () => {
     if (step === 1) return true;
     if (step === 2) return !!selectedTopic;
     if (step === 3) return !!selectedTemplate;
-    if (step === 4) return !!selectedTemplate && !!selectedTopic;
+    if (step === 4) return is_generation_locked;
     return false;
   };
 

@@ -1,5 +1,5 @@
 import { useRef, useState, useMemo, useCallback } from "react";
-import { ExternalLink, Flame, Pencil, Plus, RefreshCw, Search, Sparkles, TrendingUp } from "lucide-react";
+import { ExternalLink, Flame, Pencil, Plus, RefreshCw, Search, Sparkles, TrendingUp, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { TOPIC_CATEGORIES, type Topic } from "@/types/workflow";
 import { SelectionTransition } from "@/components/ui/SelectionTransition";
 import { NewTopicDialog } from "@/components/workflow/NewTopicDialog";
-import { create_custom_topic, create_topic, list_topics, update_topic } from "@/features/topics/api";
+import { create_custom_topic, create_topic, list_topics, update_topic, delete_topic } from "@/features/topics/api";
 import { list_hotspots, refresh_hotspots } from "@/features/hotspots/api";
 import type { TopicCategory, TopicItem } from "@/features/topics/types";
 import { useNavigate } from "react-router-dom";
@@ -180,6 +180,13 @@ export const TopicSelection = () => {
     mutationFn: async (args: { id: string; title: string; isTrending: boolean; linkUrl?: string | null }) => {
       return await update_topic(args.id, { title: args.title, isTrending: args.isTrending, linkUrl: args.linkUrl });
     },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["topics"] });
+    },
+  });
+
+  const delete_mutation = useMutation({
+    mutationFn: (topic_id: string) => delete_topic(topic_id, token),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["topics"] });
     },
@@ -472,31 +479,61 @@ export const TopicSelection = () => {
                       </div>
 
                       {can_edit_topic(topic.id) ? (
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label="编辑选题"
-                          className={cn(
-                            "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm",
-                            "hover:bg-background/90 hover:shadow-md transition-all"
-                          )}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (!require_login_first()) return;
-                            setEditTopic(topic);
-                            setEditOpen(true);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
+                        <div className="flex items-center gap-1">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="编辑选题"
+                            className={cn(
+                              "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
+                              "hover:bg-background/90 hover:shadow-md transition-all"
+                            )}
+                            onClick={(e) => {
                               e.stopPropagation();
                               if (!require_login_first()) return;
                               setEditTopic(topic);
                               setEditOpen(true);
-                            }
-                          }}
-                        >
-                          <Pencil className="w-4 h-4 text-muted-foreground" />
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (!require_login_first()) return;
+                                setEditTopic(topic);
+                                setEditOpen(true);
+                              }
+                            }}
+                          >
+                            <Pencil className="w-4 h-4 text-muted-foreground" />
+                          </div>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="删除选题"
+                            className={cn(
+                              "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
+                              "hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all text-muted-foreground"
+                            )}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!require_login_first()) return;
+                              if (window.confirm("确定要删除该选题吗？")) {
+                                delete_mutation.mutate(topic.id);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (!require_login_first()) return;
+                                if (window.confirm("确定要删除该选题吗？")) {
+                                  delete_mutation.mutate(topic.id);
+                                }
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </div>
                         </div>
                       ) : null}
                     </div>
