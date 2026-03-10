@@ -14,8 +14,11 @@ import type { CreationHistoryItem } from "@/types/history";
 import { useAuthStore } from "@/features/auth/store";
 import { list_video_drafts, list_video_history } from "@/features/templated/api";
 
+import { useWorkflow } from "@/context/WorkflowContext";
+
 const History = () => {
   const navigate = useNavigate();
+  const resetWorkflow = useWorkflow((s) => s.resetWorkflow);
   const [authOpen, setAuthOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"draft" | "video">("video");
   const [tabTouched, setTabTouched] = useState(false);
@@ -167,12 +170,18 @@ const History = () => {
               variant="ghost"
               size="icon"
               className="h-9 w-9 rounded-xl hover:bg-muted/50"
-              onClick={() => navigate("/")}
+              onClick={() => {
+                resetWorkflow();
+                navigate("/");
+              }}
               aria-label="返回主页"
             >
               <ArrowLeft className="w-4 h-4" />
             </Button>
-            <Logo size="sm" onClick={() => navigate("/")} className="cursor-pointer" />
+            <Logo size="sm" onClick={() => {
+              resetWorkflow();
+              navigate("/");
+            }} className="cursor-pointer" />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">AI驱动</span>

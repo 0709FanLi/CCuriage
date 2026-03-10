@@ -39,6 +39,7 @@ const VideoHistoryResult = ({
 
 export default function HistoryDetail() {
   const navigate = useNavigate();
+  const resetWorkflow = useWorkflow((s) => s.resetWorkflow);
   const params = useParams();
   const token = useAuthStore((s) => s.token) ?? "";
   const [authOpen, setAuthOpen] = useState(false);
@@ -116,7 +117,10 @@ export default function HistoryDetail() {
             >
               <ArrowLeft className="w-4 h-4" />
             </Button>
-            <Logo size="sm" onClick={() => navigate("/")} className="cursor-pointer" />
+            <Logo size="sm" onClick={() => {
+              resetWorkflow();
+              navigate("/");
+            }} className="cursor-pointer" />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">AI驱动</span>

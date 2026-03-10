@@ -689,7 +689,10 @@ export const ResultPage = (props?: {
               >
                 <ArrowLeft className="w-4 h-4" />
               </Button>
-              <Logo size="sm" onClick={() => navigate("/")} className="cursor-pointer" />
+              <Logo size="sm" onClick={() => {
+                resetWorkflow();
+                navigate("/");
+              }} className="cursor-pointer" />
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground">AI驱动</span>

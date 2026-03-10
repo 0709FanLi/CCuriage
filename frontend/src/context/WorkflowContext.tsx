@@ -174,7 +174,14 @@ export const useWorkflow = create<WorkflowStore>((set) => ({
   updateTaskCard: (updates) =>
     set((prev) => ({ ...prev, taskCard: { ...prev.taskCard, ...updates } })),
   toggleNavExpanded: () => set((prev) => ({ ...prev, isNavExpanded: !prev.isNavExpanded })),
-  resetWorkflow: () => set(initialState),
+  resetWorkflow: () => {
+    try {
+      localStorage.removeItem("ccuriage_video_generation_state_v1");
+    } catch {
+      // ignore
+    }
+    set(initialState);
+  },
   goToStep: (step) => set((prev) => ({ ...prev, currentStep: step })),
 }));
 
