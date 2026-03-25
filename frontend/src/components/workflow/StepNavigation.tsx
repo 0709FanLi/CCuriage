@@ -80,7 +80,8 @@ export const StepNavigation = () => {
       return step === 4;
     }
     if (step === 1) return true;
-    if (step === 2) return !!selectedTopic;
+    // Topic and template are decoupled: template page is always reachable.
+    if (step === 2) return true;
     if (step === 3) return !!selectedTemplate;
     if (step === 4) return is_generation_locked;
     return false;
@@ -199,7 +200,7 @@ export const StepNavigation = () => {
                 return "视频生成已开始，选题/模板/参数已锁定";
               }
               if (!canNavigate) {
-                if (step === 2) return "请先选择选题";
+                if (step === 2) return "可直接进入模板选择";
                 if (step === 3) return "请先选择模板";
                 if (step === 4) return "请先完成模板与脚本";
                 return "请先完成上一步";

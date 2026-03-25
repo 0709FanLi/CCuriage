@@ -64,24 +64,15 @@ export const useWorkflow = create<WorkflowStore>((set) => ({
       const prev_id = prev.selectedTopic?.id ?? null;
       const next_id = topic?.id ?? null;
 
-      // Clear all if topic is cleared.
+      // Topic/template are decoupled: clearing topic should not reset template.
       if (!topic) {
         return {
           ...prev,
           selectedTopic: null,
-          selectedTemplate: null,
-          currentStep: prev.creationType ? 1 : 0,
+          currentStep: prev.selectedTemplate ? 3 : prev.creationType ? 1 : 0,
           taskCard: {
             ...prev.taskCard,
             topic: null,
-            template: null,
-            script: "",
-            draft_id: null,
-            draft_key: null,
-            assets: [],
-            reference_urls: [],
-            medeo_media_ids: [],
-            script_generation_inflight: false,
           },
         };
       }
@@ -97,23 +88,14 @@ export const useWorkflow = create<WorkflowStore>((set) => ({
         };
       }
 
-      // Topic changed: clear downstream steps (template/script/refs/media_ids).
+      // Topic changed: keep template and downstream state unchanged.
       return {
         ...prev,
         selectedTopic: topic,
-        selectedTemplate: null,
-        currentStep: 2,
+        currentStep: Math.max(prev.currentStep, 2),
         taskCard: {
           ...prev.taskCard,
           topic,
-          template: null,
-          script: "",
-          draft_id: null,
-          draft_key: null,
-          assets: [],
-          reference_urls: [],
-          medeo_media_ids: [],
-          script_generation_inflight: false,
         },
       };
     }),

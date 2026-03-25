@@ -38,12 +38,11 @@ export const WorkflowLayout = () => {
   const refresh_flag_key = "ccuriage_refresh_to_home_v1";
   const should_block_refresh = useMemo(() => {
     if (creationType === "video") {
-      if (currentStep === 1 || currentStep === 2) return true;
       if (currentStep === 3) return !(taskCard?.script?.trim());
       return false;
     }
     if (creationType === "image") {
-      return currentStep === 1 || currentStep === 2 || currentStep === 3;
+      return currentStep === 3;
     }
     return false;
   }, [creationType, currentStep, taskCard?.script]);

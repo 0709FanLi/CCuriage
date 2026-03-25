@@ -57,4 +57,5 @@ class TopicListResponse(BaseModel):
     """Topic list response schema."""
 
     items: list[TopicPublic]
+    total: int = 0
 

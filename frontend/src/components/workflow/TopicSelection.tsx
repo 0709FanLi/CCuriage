@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo, useCallback } from "react";
+import { useRef, useState, useMemo, useCallback, useEffect } from "react";
 import { ExternalLink, Flame, Pencil, Plus, RefreshCw, Search, Sparkles, TrendingUp, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -14,11 +14,12 @@ import { SelectionTransition } from "@/components/ui/SelectionTransition";
 import { NewTopicDialog } from "@/components/workflow/NewTopicDialog";
 import { create_custom_topic, create_topic, list_topics, update_topic, delete_topic } from "@/features/topics/api";
 import { list_hotspots, refresh_hotspots } from "@/features/hotspots/api";
-import type { TopicCategory, TopicItem } from "@/features/topics/types";
+import type { TopicCategory, TopicItem, TopicSecondaryTag } from "@/features/topics/types";
 import { useNavigate } from "react-router-dom";
 import { EditTopicDialog } from "@/components/workflow/EditTopicDialog";
 
 const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
+const SECONDARY_TAGS: TopicSecondaryTag[] = ["小红书", "视频号", "抖音", "快手"];
 
 function to_workflow_topic(item: TopicItem): Topic {
   return {
@@ -56,7 +57,7 @@ function TopicTitle({
       ref={titleRef}
       onMouseEnter={checkTruncated}
       className={cn(
-        "font-semibold text-foreground group-hover:text-gradient transition-all duration-300 line-clamp-3",
+        "font-semibold text-foreground group-hover:text-gradient transition-all duration-300 line-clamp-5",
         withTopPadding && "pt-8",
       )}
     >
@@ -65,13 +66,13 @@ function TopicTitle({
           href={linkUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 hover:underline"
+          className="hover:underline"
           onClick={(e) => {
             // Clicking the title should open the link, not select the topic card.
             e.stopPropagation();
           }}
         >
-          <span>{title}</span>
+          {title}
         </a>
       ) : (
         title
@@ -94,6 +95,7 @@ function TopicTitle({
 export const TopicSelection = () => {
   const { setSelectedTopic } = useWorkflow();
   const [activeCategory, setActiveCategory] = useState<TopicCategory>("recommended");
+  const [selectedSecondaryTag, setSelectedSecondaryTag] = useState<TopicSecondaryTag | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showHotOnly, setShowHotOnly] = useState(false);
   const [selectedForTransition, setSelectedForTransition] = useState<Topic | null>(null);
@@ -114,6 +116,7 @@ export const TopicSelection = () => {
 
 
   const queryClient = useQueryClient();
+  const can_select_secondary_tag = activeCategory !== "recommended" && activeCategory !== "custom";
   const category_tabs = useMemo(() => {
     const base = [...TOPIC_CATEGORIES];
     if (!base.some((c) => c.id === "custom")) {
@@ -129,34 +132,45 @@ export const TopicSelection = () => {
     staleTime: 60_000,
   });
 
+  useEffect(() => {
+    if (can_select_secondary_tag) {
+      return;
+    }
+    setSelectedSecondaryTag(null);
+  }, [can_select_secondary_tag]);
+
   const topics_query = useQuery({
-    queryKey: ["topics", activeCategory, searchQuery, showHotOnly],
+    queryKey: ["topics", activeCategory, selectedSecondaryTag, searchQuery, showHotOnly],
     queryFn: async () => {
       // recommended: show all non-custom topics (server-side exclude)
       if (activeCategory === "recommended") {
-        return await list_topics({
+        const { items } = await list_topics({
           q: searchQuery.trim() || undefined,
           isTrending: true,
           limit: 80,
           token,
         });
+        return items;
       }
       // custom: only custom topics
       if (activeCategory === "custom") {
-        return await list_topics({
+        const { items } = await list_topics({
           category: "custom",
           q: searchQuery.trim() || undefined,
           limit: 80,
           token,
         });
+        return items;
       }
-      return await list_topics({
+      const { items } = await list_topics({
         category: activeCategory,
+        secondaryTag: selectedSecondaryTag ?? undefined,
         q: searchQuery.trim() || undefined,
         isHot: showHotOnly ? true : undefined,
         limit: 80,
         token,
       });
+      return items;
     },
   });
 
@@ -300,6 +314,35 @@ export const TopicSelection = () => {
                   {cat.label}
                 </button>
               ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 w-full">
+              <span className="text-xs text-muted-foreground">二级标签</span>
+              {SECONDARY_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  disabled={!can_select_secondary_tag}
+                  onClick={() => {
+                    if (!can_select_secondary_tag) return;
+                    setSelectedSecondaryTag((prev) => (prev === tag ? null : tag));
+                  }}
+                  className={cn(
+                    "px-3 py-1.5 rounded-full text-xs border transition-all duration-200",
+                    selectedSecondaryTag === tag && can_select_secondary_tag
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card/60 text-muted-foreground border-border/40",
+                    can_select_secondary_tag
+                      ? "hover:border-primary/40 hover:text-foreground"
+                      : "opacity-50 cursor-not-allowed"
+                  )}
+                >
+                  {tag}
+                </button>
+              ))}
+              {!can_select_secondary_tag ? (
+                <span className="text-xs text-muted-foreground">请先选择一级分类</span>
+              ) : null}
             </div>
 
             {activeCategory === "recommended" ? (

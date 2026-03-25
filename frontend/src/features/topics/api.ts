@@ -3,6 +3,7 @@ import type {
   TopicCategory,
   TopicCreateRequest,
   TopicItem,
+  TopicSecondaryTag,
   TopicUpdateRequest,
 } from "@/features/topics/types";
 
@@ -16,10 +17,12 @@ type TopicListResponse = {
     is_trending: boolean;
     link_url?: string | null;
   }>;
+  total: number;
 };
 
 export async function list_topics(args: {
   category?: TopicCategory;
+  secondaryTag?: TopicSecondaryTag;
   excludeCategory?: TopicCategory;
   q?: string;
   isHot?: boolean;
@@ -28,9 +31,10 @@ export async function list_topics(args: {
   limit?: number;
   offset?: number;
   token?: string;
-}): Promise<TopicItem[]> {
+}): Promise<{ items: TopicItem[]; total: number }> {
   const params = new URLSearchParams();
   if (args.category) params.set("category", args.category);
+  if (args.secondaryTag) params.set("secondaryTag", args.secondaryTag);
   if (args.excludeCategory) params.set("excludeCategory", args.excludeCategory);
   if (args.q) params.set("q", args.q);
   if (typeof args.isHot === "boolean") params.set("isHot", String(args.isHot));
@@ -42,15 +46,18 @@ export async function list_topics(args: {
   const data = await request_json<TopicListResponse>(`/topics?${params.toString()}`, {
     token: args.token,
   });
-  return data.items.map((t) => ({
-    id: String(t.id),
-    title: t.title,
-    category: t.category,
-    tags: t.tags ?? [],
-    isHot: t.is_hot,
-    isTrending: t.is_trending,
-    linkUrl: t.link_url ?? null,
-  }));
+  return {
+    items: data.items.map((t) => ({
+      id: String(t.id),
+      title: t.title,
+      category: t.category,
+      tags: t.tags ?? [],
+      isHot: t.is_hot,
+      isTrending: t.is_trending,
+      linkUrl: t.link_url ?? null,
+    })),
+    total: data.total,
+  };
 }
 
 export async function create_topic(args: { payload: TopicCreateRequest; token?: string }): Promise<TopicItem> {

@@ -7,6 +7,8 @@ export type TopicCategory =
   | "nutrition"
   | "custom";
 
+export type TopicSecondaryTag = "小红书" | "视频号" | "抖音" | "快手";
+
 export type TopicItem = {
   id: string;
   title: string;

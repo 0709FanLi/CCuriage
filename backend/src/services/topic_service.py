@@ -20,6 +20,7 @@ class TopicService:
         session: AsyncSession,
         *,
         category: str | None = None,
+        secondary_tag: str | None = None,
         exclude_category: str | None = None,
         query: str | None = None,
         is_hot: bool | None = None,
@@ -28,12 +29,13 @@ class TopicService:
         user_id: int | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[Topic]:
+    ) -> tuple[list[Topic], int]:
         """List topics."""
 
         return await self._repo.list_topics(
             session=session,
             category=category,
+            secondary_tag=secondary_tag,
             exclude_category=exclude_category,
             query=query,
             is_hot=is_hot,

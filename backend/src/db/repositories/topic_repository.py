@@ -1,8 +1,9 @@
 """Topic repository (CRUD access)."""
 
 from __future__ import annotations
+import json
 
-from sqlalchemy import Select, and_, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.topic import Topic
@@ -19,6 +20,7 @@ class TopicRepository:
         session: AsyncSession,
         *,
         category: str | None = None,
+        secondary_tag: str | None = None,
         exclude_category: str | None = None,
         query: str | None = None,
         is_hot: bool | None = None,
@@ -27,7 +29,7 @@ class TopicRepository:
         user_id: int | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[Topic]:
+    ) -> tuple[list[Topic], int]:
         """List topics with optional filters."""
 
         stmt: Select[tuple[Topic]] = select(Topic).order_by(Topic.id.desc())
@@ -48,6 +50,9 @@ class TopicRepository:
             )
         if exclude_category:
             conditions.append(Topic.category != exclude_category)
+        if secondary_tag:
+            # MySQL JSON array contains check for one specific tag value.
+            conditions.append(func.json_contains(Topic.tags, json.dumps([secondary_tag])) == 1)
         if query:
             q = f'%{query.strip()}%'
             conditions.append(Topic.title.ilike(q))
@@ -61,9 +66,15 @@ class TopicRepository:
         if conditions:
             stmt = stmt.where(and_(*conditions))
 
+        # Get total count
+        count_stmt = select(func.count()).select_from(Topic)
+        if conditions:
+            count_stmt = count_stmt.where(and_(*conditions))
+        total = (await session.execute(count_stmt)).scalar_one()
+
         stmt = stmt.limit(limit).offset(offset)
         result = await session.execute(stmt)
-        return list(result.scalars().all())
+        return list(result.scalars().all()), total
 
     async def create_topic(
         self,

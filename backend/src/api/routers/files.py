@@ -5,10 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 import httpx
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, UploadFile, Query, HTTPException
 from fastapi.responses import StreamingResponse
-from urllib.parse import urlparse
 
 from api.auth_dependencies import get_current_user
 from db.models.user import User
@@ -50,7 +50,8 @@ async def proxy_file(
     headers = {}
     if download:
         filename = url.split('/')[-1].split('?')[0] or 'downloaded_file'
-        headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+        encoded_filename = quote(filename)
+        headers['Content-Disposition'] = f"attachment; filename*=utf-8''{encoded_filename}"
 
     return StreamingResponse(_stream_file(), headers=headers)
 

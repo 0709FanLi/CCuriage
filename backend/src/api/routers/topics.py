@@ -19,6 +19,7 @@ _topic_service = TopicService()
 @router.get('', response_model=TopicListResponse)
 async def list_topics(
     category: str | None = None,
+    secondary_tag: str | None = Query(default=None, alias='secondaryTag'),
     exclude_category: str | None = Query(default=None, alias='excludeCategory'),
     query: str | None = Query(default=None, alias='q'),
     is_hot: bool | None = Query(default=None, alias='isHot'),
@@ -31,9 +32,10 @@ async def list_topics(
 ) -> TopicListResponse:
     """List topics (supports category/search filters)."""
 
-    items = await _topic_service.list_topics(
+    items, total = await _topic_service.list_topics(
         session=session,
         category=category,
+        secondary_tag=secondary_tag,
         exclude_category=exclude_category,
         query=query,
         is_hot=is_hot,
@@ -55,7 +57,8 @@ async def list_topics(
                 link_url=t.source_ref,
             )
             for t in items
-        ]
+        ],
+        total=total,
     )
 
 
