@@ -30,7 +30,7 @@ export const Logo = ({
         className={`${sizeClasses[size]} w-auto object-contain`}
           width={313}
           height={94}
-          fetchPriority={priority ? "high" : "auto"}
+          fetchpriority={priority ? "high" : "auto"}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
         />

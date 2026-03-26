@@ -102,6 +102,7 @@ async def create_video_history(
         thumbnail_url=payload.thumbnail_url,
         script=payload.script,
         source_url=payload.video_url,
+        skip_transfer=payload.skip_transfer,
     )
     row = await video_download_service.get_user_video(
         session=session, user_id=int(user.id), record_id=record_id

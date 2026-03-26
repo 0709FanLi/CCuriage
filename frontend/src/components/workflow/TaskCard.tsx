@@ -32,7 +32,6 @@ import { useAuthStore } from "@/features/auth/store";
 import { upload_assets } from "@/features/files/api";
 import { medeo_resolve_media_ids } from "@/features/medeo/api";
 import { generate_script, get_script_prompt, update_script_prompt } from "@/features/scripts/api";
-import { create_video_draft, list_video_drafts, update_video_draft } from "@/features/templated/api";
 import { build_default_script_prompt } from "@/features/scripts/prompt";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
@@ -73,11 +72,6 @@ export const TaskCard = () => {
   const navigate = useNavigate();
   const is_script_generating = Boolean(taskCard.script_generation_inflight);
   const is_script_ready = Boolean(taskCard.script && taskCard.script.trim());
-  const draftSavingRef = useRef(false);
-  const draftSaveTimerRef = useRef<number | null>(null);
-const draft_storage_key = "ccuriage_video_draft_key_v1";
-  const lastDraftFingerprintRef = useRef<string | null>(null);
-  const draftRestoreRef = useRef(false);
 
   const build_default_prompt = useMemo(() => {
     const topic_title = selectedTopic?.title ?? "";
@@ -171,219 +165,6 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
     if (taskCard.script_prompt && taskCard.script_prompt.trim()) return;
     updateTaskCard({ script_prompt: build_default_prompt });
   }, [build_default_prompt, creationType, selectedTemplate?.id, selectedTopic?.id, taskCard.script_prompt]);
-
-  const load_draft_cache = useCallback((): { key: string; topicId?: string; templateId?: string } | null => {
-    try {
-      const raw = localStorage.getItem(draft_storage_key);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as {
-        key?: string;
-        topicId?: string;
-        templateId?: string;
-      };
-      if (parsed?.key) return { key: parsed.key, topicId: parsed.topicId, templateId: parsed.templateId };
-    } catch {
-      return null;
-    }
-    return null;
-  }, []);
-
-  const load_draft_key = useCallback((): string | null => {
-    if (!selectedTopic || !selectedTemplate) return null;
-    const cached = load_draft_cache();
-    if (!cached) return null;
-    if (cached.topicId === selectedTopic.id && cached.templateId === selectedTemplate.id) {
-      return cached.key;
-    }
-    return null;
-  }, [load_draft_cache, selectedTemplate, selectedTopic]);
-
-  const persist_draft_key = useCallback(
-    (key: string) => {
-      if (!selectedTopic || !selectedTemplate) return;
-      try {
-        localStorage.setItem(
-          draft_storage_key,
-          JSON.stringify({ key, topicId: selectedTopic.id, templateId: selectedTemplate.id })
-        );
-      } catch {
-        // ignore storage errors
-      }
-    },
-    [selectedTemplate, selectedTopic]
-  );
-
-  useEffect(() => {
-    if (creationType !== "video") return;
-    if (!selectedTopic || !selectedTemplate) return;
-    if (taskCard.draft_key) return;
-    const stored_key = load_draft_key();
-    if (stored_key) updateTaskCard({ draft_key: stored_key });
-  }, [
-    creationType,
-    load_draft_key,
-    selectedTemplate?.id,
-    selectedTopic?.id,
-    taskCard.draft_key,
-    updateTaskCard,
-  ]);
-
-  useEffect(() => {
-    if (draftRestoreRef.current) return;
-    if (creationType !== "video") return;
-    if (!token) return;
-    if (!selectedTopic || !selectedTemplate) return;
-    if (taskCard.script?.trim()) return;
-    const cached = load_draft_cache();
-    if (!cached?.key) return;
-    if (!cached.topicId || !cached.templateId) return;
-    if (cached.topicId !== selectedTopic.id || cached.templateId !== selectedTemplate.id) {
-      return;
-    }
-    draftRestoreRef.current = true;
-    void (async () => {
-      try {
-        const drafts = await list_video_drafts({ limit: 50, offset: 0, token });
-        const hit = drafts.find((d) => d.draft_key === cached.key);
-        if (!hit) return;
-        setSelectedTopic({
-          id: cached.topicId ?? `draft-topic-${hit.id}`,
-          title: hit.topic_title ?? "短视频",
-          category: "video",
-          tags: hit.topic_tags ?? [],
-        });
-        setSelectedTemplate({
-          id: cached.templateId ?? hit.template_id ?? "medeo",
-          name: hit.template_name ?? "视频模板",
-          type: "video",
-          thumbnail: hit.thumbnail_url ?? "",
-          description: "",
-        });
-        updateTaskCard({
-          script: hit.script ?? "",
-          aspectRatio: hit.aspect_ratio === "16:9" || hit.aspect_ratio === "9:16" ? hit.aspect_ratio : "9:16",
-          duration_seconds: hit.duration_seconds ?? 20,
-          asset_sources: (hit.asset_sources ?? []) as AssetSource[],
-          reference_urls: hit.reference_urls ?? [],
-          draft_id: hit.id,
-          draft_key: hit.draft_key ?? cached.key,
-        });
-      } catch {
-        // ignore restore failure
-      }
-    })();
-  }, [
-    creationType,
-    load_draft_cache,
-    selectedTemplate,
-    selectedTopic,
-    setSelectedTemplate,
-    setSelectedTopic,
-    taskCard.script,
-    token,
-    updateTaskCard,
-  ]);
-
-  const persist_draft = useCallback(async () => {
-    if (creationType !== "video") return;
-    if (!token) return;
-    if (!selectedTopic || !selectedTemplate) return;
-    if (!is_script_ready) return;
-    if (is_script_generating) return;
-    if (draftSavingRef.current) return;
-    draftSavingRef.current = true;
-    try {
-      let draft_key = taskCard.draft_key ?? load_draft_key();
-      if (!draft_key) {
-        draft_key = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        updateTaskCard({ draft_key });
-        persist_draft_key(draft_key);
-      }
-      const fingerprint = JSON.stringify({
-        draft_key,
-        topic_title: selectedTopic.title,
-        topic_tags: selectedTopic.tags ?? [],
-        template_id: selectedTemplate.id,
-        template_name: selectedTemplate.name,
-        thumbnail_url: selectedTemplate.thumbnail,
-        script: taskCard.script,
-        aspect_ratio: taskCard.aspectRatio,
-        duration_seconds: taskCard.duration_seconds ?? 20,
-        asset_sources: taskCard.asset_sources ?? [],
-        reference_urls: taskCard.reference_urls ?? [],
-      });
-      if (lastDraftFingerprintRef.current === fingerprint) return;
-      const payload = {
-        draft_key,
-        topic_title: selectedTopic.title,
-        topic_tags: selectedTopic.tags ?? [],
-        template_id: selectedTemplate.id,
-        template_name: selectedTemplate.name,
-        thumbnail_url: selectedTemplate.thumbnail,
-        script: taskCard.script,
-        aspect_ratio: taskCard.aspectRatio,
-        duration_seconds: taskCard.duration_seconds ?? 20,
-        asset_sources: taskCard.asset_sources ?? [],
-        reference_urls: taskCard.reference_urls ?? [],
-      };
-      if (taskCard.draft_id) {
-        await update_video_draft({ id: taskCard.draft_id, token, payload });
-      } else {
-        const resp = await create_video_draft({ token, payload });
-        updateTaskCard({ draft_id: resp.id });
-      }
-      lastDraftFingerprintRef.current = fingerprint;
-    } catch {
-      // ignore draft persistence failure
-    } finally {
-      draftSavingRef.current = false;
-    }
-  }, [
-    creationType,
-    is_script_generating,
-    is_script_ready,
-    load_draft_key,
-    persist_draft_key,
-    selectedTemplate,
-    selectedTopic,
-    taskCard.aspectRatio,
-    taskCard.asset_sources,
-    taskCard.draft_id,
-    taskCard.draft_key,
-    taskCard.duration_seconds,
-    taskCard.reference_urls,
-    taskCard.script,
-    token,
-    updateTaskCard,
-  ]);
-
-  useEffect(() => {
-    if (!is_script_ready) return;
-    if (draftSaveTimerRef.current) {
-      window.clearTimeout(draftSaveTimerRef.current);
-    }
-    draftSaveTimerRef.current = window.setTimeout(() => {
-      void persist_draft();
-    }, 800);
-    return () => {
-      if (draftSaveTimerRef.current) {
-        window.clearTimeout(draftSaveTimerRef.current);
-        draftSaveTimerRef.current = null;
-      }
-    };
-  }, [
-    creationType,
-    is_script_ready,
-    is_script_generating,
-    persist_draft,
-  ]);
-
-  useEffect(() => {
-    return () => {
-      if (!is_script_ready) return;
-      void persist_draft();
-    };
-  }, [is_script_ready, persist_draft]);
 
   useEffect(() => {
     async function run() {
@@ -821,7 +602,6 @@ const draft_storage_key = "ccuriage_video_draft_key_v1";
               <Textarea
                 value={taskCard.script}
                 onChange={(e) => updateTaskCard({ script: e.target.value })}
-                onBlur={() => void persist_draft()}
                 placeholder="在此编辑脚本内容..."
                 className="h-full resize-none text-base leading-relaxed border-0 focus-visible:ring-0 bg-transparent p-0 overflow-y-auto"
               />

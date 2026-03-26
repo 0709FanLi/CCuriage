@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Video, ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/Logo";
 import { UserAvatar } from "@/components/UserAvatar";
 import { AuthDialog } from "@/components/auth/AuthDialog";
@@ -12,7 +11,7 @@ import { FloatingParticles } from "@/components/ui/FloatingParticles";
 import { GlowingOrb } from "@/components/ui/GlowingOrb";
 import type { CreationHistoryItem } from "@/types/history";
 import { useAuthStore } from "@/features/auth/store";
-import { list_video_drafts, list_video_history } from "@/features/templated/api";
+import { list_video_history } from "@/features/templated/api";
 
 import { useWorkflow } from "@/context/WorkflowContext";
 
@@ -20,8 +19,6 @@ const History = () => {
   const navigate = useNavigate();
   const resetWorkflow = useWorkflow((s) => s.resetWorkflow);
   const [authOpen, setAuthOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"draft" | "video">("video");
-  const [tabTouched, setTabTouched] = useState(false);
 
   const token = useAuthStore((s) => s.token) ?? "";
   const video_query = useQuery({
@@ -30,50 +27,6 @@ const History = () => {
     enabled: Boolean(token),
     staleTime: 10_000,
   });
-  const draft_query = useQuery({
-    queryKey: ["history-video-drafts", token],
-    queryFn: () => list_video_drafts({ limit: 50, offset: 0, token }),
-    enabled: Boolean(token),
-    staleTime: 10_000,
-  });
-  const draftItems: CreationHistoryItem[] = useMemo(() => {
-    return (draft_query.data ?? []).map((r) => ({
-      id: `draft-${r.id}`,
-      type: "video",
-      topic: {
-        id: `draft-topic-${r.id}`,
-        title: r.topic_title ?? "短视频",
-        category: "video",
-        tags: r.topic_tags ?? [],
-      },
-      template: {
-        id: r.template_id ?? "medeo",
-        name: r.template_name ?? "视频模板",
-        type: "video",
-        thumbnail: r.thumbnail_url ?? "",
-        description: "",
-      },
-      thumbnail: r.thumbnail_url ?? "",
-      title: r.template_name ?? "视频草稿",
-      createdAt: new Date(r.updated_at ?? r.created_at),
-      aspectRatio: (r.aspect_ratio as "16:9" | "9:16") ?? "9:16",
-      model: "medeo",
-      script: r.script ?? "",
-      isDraft: true,
-      draftPayload: {
-        draftKey: r.draft_key ?? null,
-        script: r.script ?? null,
-        aspectRatio: (r.aspect_ratio as "16:9" | "9:16") ?? null,
-        durationSeconds: r.duration_seconds ?? null,
-        assetSources: r.asset_sources ?? null,
-        referenceUrls: r.reference_urls ?? null,
-        topicTags: r.topic_tags ?? null,
-        templateId: r.template_id ?? null,
-        templateName: r.template_name ?? null,
-        thumbnailUrl: r.thumbnail_url ?? null,
-      },
-    }));
-  }, [draft_query.data]);
 
   const videoItems: CreationHistoryItem[] = useMemo(() => {
     return (video_query.data ?? []).map((r) => ({
@@ -92,64 +45,19 @@ const History = () => {
       createdAt: new Date(r.created_at),
       aspectRatio: "9:16",
       model: "medeo",
-      script: "",
+      script: r.script ?? "",
       outputUrl: r.oss_url,
     }));
   }, [video_query.data]);
 
-  // UX: default to video; fallback to draft if video empty.
-  useEffect(() => {
-    if (tabTouched) return;
-    if (video_query.isLoading) return;
-    if (videoItems.length > 0) {
-      setActiveTab("video");
-      return;
-    }
-    if (draftItems.length > 0) {
-      setActiveTab("draft");
-    }
-  }, [
-    draftItems.length,
-    tabTouched,
-    videoItems.length,
-    video_query.isLoading,
-  ]);
-
   const handleCardClick = (id: string) => {
-    if (activeTab === "draft") {
-      const draftHit = draftItems.find((x) => x.id === id && x.isDraft);
-      if (draftHit?.draftPayload) {
-        navigate("/video/script", {
-          state: {
-            draft: {
-              draftId: Number(String(draftHit.id).replace("draft-", "")),
-              draftKey: draftHit.draftPayload?.draftKey ?? null,
-              topicTitle: draftHit.topic.title,
-              topicTags: draftHit.draftPayload.topicTags ?? [],
-              templateId: draftHit.draftPayload.templateId,
-              templateName: draftHit.draftPayload.templateName,
-              thumbnailUrl: draftHit.draftPayload.thumbnailUrl,
-              script: draftHit.draftPayload.script ?? "",
-              aspectRatio: draftHit.draftPayload.aspectRatio ?? "9:16",
-              durationSeconds: draftHit.draftPayload.durationSeconds ?? 20,
-              assetSources: draftHit.draftPayload.assetSources ?? [],
-              referenceUrls: draftHit.draftPayload.referenceUrls ?? [],
-            },
-          },
-        });
-        return;
-      }
+    const hit = videoItems.find((x) => x.id === id);
+    const url = hit?.outputUrl;
+    if (url) {
+      navigate(`/history/${id}`, {
+        state: { historyVideoUrl: url, historyVideoId: id, historyType: "video" },
+      });
       return;
-    }
-    if (activeTab === "video") {
-      const hit = videoItems.find((x) => x.id === id);
-      const url = hit?.outputUrl;
-      if (url) {
-        navigate(`/history/${id}`, {
-          state: { historyVideoUrl: url, historyVideoId: id, historyType: "video" },
-        });
-        return;
-      }
     }
     navigate(`/history/${id}`);
   };
@@ -204,86 +112,32 @@ const History = () => {
                   查看和管理您的所有创作内容
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
                   <div className="text-xs text-muted-foreground mb-1">短视频</div>
                   <div className="text-xl font-semibold text-foreground">
                     {videoItems.length}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-border/50 bg-background/70 px-4 py-3">
-                  <div className="text-xs text-muted-foreground mb-1">草稿</div>
-                  <div className="text-xl font-semibold text-foreground">
-                    {draftItems.length}
-                  </div>
-                </div>
               </div>
             </div>
           </div>
 
-          {/* Tabs */}
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => {
-              setTabTouched(true);
-              setActiveTab(v as "video" | "draft");
-            }}
-          >
-            <TabsList className="mb-8 bg-background/70 border border-border/50 shadow-sm rounded-full px-1 py-1 backdrop-blur">
-              <TabsTrigger
-                value="video"
-                className="gap-2 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
-                <Video className="w-4 h-4" />
-                短视频
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-background/50">
-                  {videoItems.length}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="draft"
-                className="gap-2 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
-                草稿
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-background/50">
-                  {draftItems.length}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="video" className="mt-0">
-              {videoItems.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-center justify-items-center">
-                  {videoItems.map((item) => (
-                    <HistoryCard
-                      key={item.id}
-                      item={item}
-                      onClick={() => handleCardClick(item.id)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState type="video" />
-              )}
-            </TabsContent>
-
-            <TabsContent value="draft" className="mt-0">
-              {draftItems.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-center justify-items-center">
-                  {draftItems.map((item) => (
-                    <HistoryCard
-                      key={item.id}
-                      item={item}
-                      onClick={() => handleCardClick(item.id)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState type="draft" />
-              )}
-            </TabsContent>
-
-          </Tabs>
+          <div className="mt-0">
+            {videoItems.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-center justify-items-center">
+                {videoItems.map((item) => (
+                  <HistoryCard
+                    key={item.id}
+                    item={item}
+                    onClick={() => handleCardClick(item.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <EmptyState type="video" />
+            )}
+          </div>
         </div>
       </main>
 
@@ -293,14 +147,13 @@ const History = () => {
   );
 };
 
-const EmptyState = ({ type }: { type: "draft" | "video" }) => (
+const EmptyState = ({ type }: { type: "video" }) => (
   <div className="flex flex-col items-center justify-center py-20 text-center">
     <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-muted/60 to-muted/30 flex items-center justify-center mb-6 shadow-sm border border-border/40">
       <Video className="w-10 h-10 text-muted-foreground" />
     </div>
     <h3 className="text-lg font-semibold text-foreground mb-2">
-      暂无
-      {type === "video" ? "视频" : "草稿"}创作记录
+      暂无视频创作记录
     </h3>
     <p className="text-muted-foreground max-w-md">
       开始创作，您的作品将会显示在这里

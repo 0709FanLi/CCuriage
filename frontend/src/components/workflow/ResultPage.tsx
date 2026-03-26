@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { useWorkflow } from "@/context/WorkflowContext";
 import { toast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
 import { analyze_video, generate_social_kit, get_video_cache } from "@/features/vl/api";
@@ -222,10 +223,11 @@ export const ResultPage = (props?: {
         const audit_ready = Boolean(cached?.hit?.auditStatus);
         const audit_pending = cached?.hit?.auditStatus?.compliant === null;
         const audit_source_ready = Boolean(historyMeta?.source_url);
-        if (forceAudit || (!audit_ready && audit_source_ready) || audit_pending) {
-          const audit_url = historyMeta?.source_url ?? historyVideoUrl;
-          void run_video_audit(audit_url, { force: forceAudit });
-        }
+        // Do not automatically run video audit for history videos
+        // if (forceAudit || (!audit_ready && audit_source_ready) || audit_pending) {
+        //   const audit_url = historyMeta?.source_url ?? historyVideoUrl;
+        //   void run_video_audit(audit_url, { force: forceAudit });
+        // }
         return;
       }
       if (!token) {
@@ -770,7 +772,7 @@ export const ResultPage = (props?: {
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">生成完成</h2>
-              {creationType === "video" ? (
+              {creationType === "video" && !is_history_mode ? (
                 <Badge
                   variant="outline"
                   className="text-xs gap-1 mt-0.5 cursor-pointer select-none hover:bg-primary/10 transition-colors"
@@ -794,16 +796,18 @@ export const ResultPage = (props?: {
           </div>
           
           <div className="flex items-center gap-2 flex-wrap">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setShowScriptDialog(true)} 
-              className="gap-1.5 h-8 px-3 hover:bg-primary/10"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              脚本
-            </Button>
-            {creationType === "video" ? (
+            {!is_history_mode && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setShowScriptDialog(true)} 
+                className="gap-1.5 h-8 px-3 hover:bg-primary/10"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                脚本
+              </Button>
+            )}
+            {creationType === "video" && !is_history_mode ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -875,39 +879,65 @@ export const ResultPage = (props?: {
           <div className="flex-shrink-0 rounded-xl bg-gradient-to-r from-card/60 via-card/50 to-card/60 backdrop-blur-md border border-border/30 shadow-md hover:shadow-lg transition-shadow p-3">
             <div className="flex items-center gap-4 flex-wrap text-sm">
               {/* Topic */}
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
-                <span className="text-xs text-muted-foreground">选题</span>
-                <Badge variant="secondary" className="text-xs font-medium">
-                  {selectedTopic?.title || "未选择"}
-                </Badge>
+              <div className="flex items-center gap-1.5 max-w-[200px] sm:max-w-[300px]">
+                <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="text-xs text-muted-foreground shrink-0">选题</span>
+                <TooltipProvider delayDuration={0}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge variant="secondary" className="text-xs font-medium truncate block cursor-default">
+                        {is_history_mode ? (historyMeta?.topic_title || "未选择") : (selectedTopic?.title || "未选择")}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs break-words pointer-events-none">
+                      <p>{is_history_mode ? (historyMeta?.topic_title || "未选择") : (selectedTopic?.title || "未选择")}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
               
               {/* Template */}
-              <div className="flex items-center gap-1.5">
-                <Wand2 className="w-3.5 h-3.5 text-accent" />
-                <span className="text-xs text-muted-foreground">模板</span>
-                <Badge variant="secondary" className="text-xs font-medium">
-                  {selectedTemplate?.name || "未选择"}
-                </Badge>
+              <div className="flex items-center gap-1.5 max-w-[200px] sm:max-w-[300px]">
+                <Wand2 className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span className="text-xs text-muted-foreground shrink-0">
+                  {is_history_mode ? "复刻视频" : "模板"}
+                </span>
+                <TooltipProvider delayDuration={0}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge variant="secondary" className="text-xs font-medium truncate block cursor-default">
+                        {is_history_mode ? (historyMeta?.template_name || "未选择") : (selectedTemplate?.name || "未选择")}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs break-words pointer-events-none">
+                      <p>{is_history_mode ? (historyMeta?.template_name || "未选择") : (selectedTemplate?.name || "未选择")}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
               
-              {/* Duration */}
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="text-xs font-medium text-foreground">{duration_text}</span>
-              </div>
-              
-              {/* Aspect Ratio */}
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">比例</span>
-                <Badge variant="outline" className="font-mono text-xs">
-                  {taskCard.aspectRatio}
-                </Badge>
-              </div>
+              {!is_history_mode && (
+                <>
+                  {/* Duration */}
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <span className="text-xs font-medium text-foreground">
+                      {duration_text}
+                    </span>
+                  </div>
+                  
+                  {/* Aspect Ratio */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground shrink-0">比例</span>
+                    <Badge variant="outline" className="font-mono text-xs">
+                      {taskCard.aspectRatio}
+                    </Badge>
+                  </div>
+                </>
+              )}
 
               {/* Category Tags */}
-              {selectedTopic?.tags && selectedTopic.tags.length > 0 && (
+              {!is_history_mode && selectedTopic?.tags && selectedTopic.tags.length > 0 && (
                 <div className="flex items-center gap-1 ml-auto">
                   {selectedTopic.tags.slice(0, 3).map((tag, i) => (
                     <Badge key={i} variant="outline" className="text-xs bg-primary/5">
@@ -921,104 +951,110 @@ export const ResultPage = (props?: {
         </div>
 
         {/* Right Panel - Titles/Caption/Tags (no publish tips) */}
-        <div className="w-80 flex-shrink-0 flex flex-col gap-3 overflow-y-auto pr-1">
-          {/* Panel Header - Compact */}
-          <div className="rounded-xl border border-border/40 bg-gradient-to-r from-primary/8 via-primary/5 to-accent/8 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-white" />
+        {!is_history_mode && (
+          <div className="w-80 flex-shrink-0 flex flex-col gap-3 overflow-y-auto pr-1">
+            {/* Panel Header - Compact */}
+            <div className="rounded-xl border border-border/40 bg-gradient-to-r from-primary/8 via-primary/5 to-accent/8 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm text-foreground">AI 文案</h3>
+                  <p className="text-xs text-muted-foreground">智能生成</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-sm text-foreground">AI 文案</h3>
-                <p className="text-xs text-muted-foreground">智能生成</p>
+            </div>
+
+            {/* Titles Card - Compact */}
+            <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-primary" />
+                  <span className="font-medium text-xs text-foreground">标题推荐</span>
+                </div>
+                {socialLoading ? (
+                  <span className="text-xs text-muted-foreground animate-pulse">生成中…</span>
+                ) : socialError ? (
+                  <span className="text-xs text-destructive">失败</span>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                {[
+                  socialKit?.titles?.title_a,
+                  socialKit?.titles?.title_b,
+                  socialKit?.titles?.title_c,
+                ]
+                  .filter((t) => typeof t === "string" && t.trim())
+                  .map((title, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleCopy(title || "")}
+                      className="w-full text-left p-2.5 rounded-lg bg-gradient-to-r from-muted/50 to-muted/30 hover:from-primary/15 hover:to-accent/10 border border-border/30 hover:border-primary/50 hover:shadow-md transition-all text-xs text-foreground group"
+                      type="button"
+                    >
+                      <div className="flex items-start gap-2">
+                        <span className="flex-shrink-0 w-4 h-4 rounded-full bg-primary/20 group-hover:bg-primary/30 flex items-center justify-center text-xs font-bold">
+                          {String.fromCharCode(65 + index)}
+                        </span>
+                        <span className="flex-1 leading-relaxed">{title}</span>
+                      </div>
+                    </button>
+                  ))}
+                {!socialLoading && !socialError && !socialKit ? (
+                  <div className="text-xs text-muted-foreground p-2 text-center">
+                    等待解析…
+                  </div>
+                ) : null}
               </div>
             </div>
-          </div>
 
-          {/* Titles Card - Compact */}
-          <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-primary" />
-                <span className="font-medium text-xs text-foreground">标题推荐</span>
-              </div>
-              {socialLoading ? (
-                <span className="text-xs text-muted-foreground animate-pulse">生成中…</span>
-              ) : socialError ? (
-                <span className="text-xs text-destructive">失败</span>
-              ) : null}
-            </div>
-            <div className="space-y-2">
-              {[
-                socialKit?.titles?.title_a,
-                socialKit?.titles?.title_b,
-                socialKit?.titles?.title_c,
-              ]
-                .filter((t) => typeof t === "string" && t.trim())
-                .map((title, index) => (
-                  <button
-                    key={index}
-                    onClick={() => handleCopy(title || "")}
-                    className="w-full text-left p-2.5 rounded-lg bg-gradient-to-r from-muted/50 to-muted/30 hover:from-primary/15 hover:to-accent/10 border border-border/30 hover:border-primary/50 hover:shadow-md transition-all text-xs text-foreground group"
-                    type="button"
-                  >
-                    <div className="flex items-start gap-2">
-                      <span className="flex-shrink-0 w-4 h-4 rounded-full bg-primary/20 group-hover:bg-primary/30 flex items-center justify-center text-xs font-bold">
-                        {String.fromCharCode(65 + index)}
-                      </span>
-                      <span className="flex-1 leading-relaxed">{title}</span>
-                    </div>
-                  </button>
-                ))}
-              {!socialLoading && !socialError && !socialKit ? (
-                <div className="text-xs text-muted-foreground p-2 text-center">等待解析…</div>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Caption Card - Compact */}
-          <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-xs text-foreground">发布文案</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleCopy(build_caption_with_tags())}
-                className="h-6 text-xs gap-1 px-2 hover:bg-primary/10"
-                disabled={!socialKit?.caption}
-              >
-                {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                复制
-              </Button>
-            </div>
-            <div className="p-2.5 rounded-lg bg-muted/30 text-xs text-foreground whitespace-pre-wrap leading-relaxed border border-border/10 min-h-[100px]">
-              {socialKit?.caption || (socialLoading ? "生成中…" : "等待生成…")}
-            </div>
-          </div>
-
-          {/* Tags Card - Compact */}
-          <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-accent" />
-              <span className="font-medium text-xs text-foreground">标签</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(socialKit?.tags ?? []).map((tagText, index) => (
-                <Badge
-                  key={`${tagText}-${index}`}
-                  variant="secondary"
-                  className="cursor-pointer hover:bg-primary hover:text-primary-foreground hover:shadow-md transition-all text-xs px-2 py-0.5"
-                  onClick={() => handleCopy(tagText)}
+            {/* Caption Card - Compact */}
+            <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-xs text-foreground">发布文案</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleCopy(build_caption_with_tags())}
+                  className="h-6 text-xs gap-1 px-2 hover:bg-primary/10"
+                  disabled={!socialKit?.caption}
                 >
-                  {tagText}
-                </Badge>
-              ))}
-              {!socialLoading && (socialKit?.tags?.length ?? 0) === 0 ? (
-                <span className="text-xs text-muted-foreground">等待生成…</span>
-              ) : null}
+                  {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  复制
+                </Button>
+              </div>
+              <div className="p-2.5 rounded-lg bg-muted/30 text-xs text-foreground whitespace-pre-wrap leading-relaxed border border-border/10 min-h-[100px]">
+                {socialKit?.caption || (socialLoading ? "生成中…" : "等待生成…")}
+              </div>
+            </div>
+
+            {/* Tags Card - Compact */}
+            <div className="rounded-xl border border-border/30 bg-gradient-to-br from-card/60 to-card/40 backdrop-blur-md shadow-md hover:shadow-lg transition-shadow p-3 space-y-3">
+              <div className="flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-accent" />
+                <span className="font-medium text-xs text-foreground">标签</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(socialKit?.tags ?? []).map((tagText, index) => (
+                  <Badge
+                    key={`${tagText}-${index}`}
+                    variant="secondary"
+                    className="cursor-pointer hover:bg-primary hover:text-primary-foreground hover:shadow-md transition-all text-xs px-2 py-0.5"
+                    onClick={() => handleCopy(tagText)}
+                  >
+                    {tagText}
+                  </Badge>
+                ))}
+                {!socialLoading && (socialKit?.tags?.length ?? 0) === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    等待生成…
+                  </span>
+                ) : null}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Script Dialog */}

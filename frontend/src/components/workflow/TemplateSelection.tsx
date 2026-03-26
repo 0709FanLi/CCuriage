@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Layout, Play } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,18 @@ import type { Template } from "@/types/workflow";
 import { TOPIC_CATEGORIES } from "@/types/workflow";
 import { list_topics } from "@/features/topics/api";
 import type { TopicCategory, TopicItem, TopicSecondaryTag } from "@/features/topics/types";
+import { useAuthStore } from "@/features/auth/store";
+import { create_video_history } from "@/features/templated/api";
 
+const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
 const SECONDARY_TAGS: TopicSecondaryTag[] = ["小红书", "视频号", "抖音", "快手"];
 const PAGE_SIZE = 20;
 
 export const TemplateSelection = () => {
-  const { creationType, setSelectedTemplate, selectedTemplate } = useWorkflow();
+  const { creationType, setSelectedTemplate, selectedTemplate, selectedTopic } = useWorkflow();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const token = useAuthStore((s) => s.token) ?? "";
   const [activeCategory, setActiveCategory] = useState<TopicCategory>("recommended");
   const [selectedSecondaryTag, setSelectedSecondaryTag] = useState<TopicSecondaryTag | null>(null);
   const [page, setPage] = useState(1);
@@ -82,29 +87,73 @@ export const TemplateSelection = () => {
     navigate("/video/script");
   };
 
-  const handleDownload = (item: TopicItem) => {
+  const recordHistory = async (item: TopicItem) => {
+    if (!token) return;
     if (!item.linkUrl) return;
-    const href = `/api/files/proxy?url=${encodeURIComponent(item.linkUrl)}&download=true`;
-    const anchor = document.createElement("a");
-    anchor.href = href;
-    anchor.target = "_blank";
-    anchor.rel = "noreferrer";
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    toast.success("开始下载视频");
-    navigate("/video/topic");
+    try {
+      await create_video_history({
+        token,
+        payload: {
+          video_url: item.linkUrl,
+          topic_title: selectedTopic?.title ?? item.category,
+          template_id: String(item.id),
+          template_name: item.title,
+          thumbnail_url: item.linkUrl,
+          script: "",
+          skip_transfer: true,
+        },
+      });
+      queryClient.invalidateQueries({ queryKey: ["history-videos"] });
+    } catch (e) {
+      console.error("Failed to record history", e);
+      throw e;
+    }
+  };
+
+  const handleDownload = async (item: TopicItem) => {
+    if (!token) {
+      window.dispatchEvent(new CustomEvent(WORKFLOW_AUTH_REQUIRED_EVENT));
+      return;
+    }
+    if (!item.linkUrl) return;
+
+    // Show loading toast and await history recording
+    toast.promise(recordHistory(item), {
+      loading: "正在生成并保存记录，请稍候...",
+      success: () => {
+        const href = `/api/files/proxy?url=${encodeURIComponent(item.linkUrl!)}&download=true`;
+        const anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.target = "_blank";
+        anchor.rel = "noreferrer";
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        navigate("/video/topic");
+        return "已保存记录，开始下载";
+      },
+      error: "保存历史记录失败",
+    });
   };
 
   const handleCopy = async (item: TopicItem) => {
-    if (!item.linkUrl) return;
-    try {
-      await navigator.clipboard.writeText(item.linkUrl);
-      toast.success("已复制至剪贴板");
-      navigate("/video/topic");
-    } catch {
-      toast.error("复制失败，请手动复制");
+    if (!token) {
+      window.dispatchEvent(new CustomEvent(WORKFLOW_AUTH_REQUIRED_EVENT));
+      return;
     }
+    if (!item.linkUrl) return;
+    
+    toast.promise(recordHistory(item), {
+      loading: "正在生成并保存记录，请稍候...",
+      success: () => {
+        navigator.clipboard.writeText(item.linkUrl!).catch(() => {
+          console.error("Failed to copy text to clipboard");
+        });
+        navigate("/video/topic");
+        return "已复制至剪贴板并保存记录";
+      },
+      error: "保存历史记录失败",
+    });
   };
 
   return (
@@ -321,15 +370,15 @@ export const TemplateSelection = () => {
           setVideoDialogItem(null);
         }
       }}>
-        <DialogContent className="sm:max-w-[600px] p-0 overflow-hidden bg-black/95 border-border/50">
+        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden bg-black/95 border-border/50 flex flex-col items-center">
           {videoDialogItem?.linkUrl ? (
-            <div className="relative w-full aspect-[9/16] max-h-[70vh] bg-black flex items-center justify-center">
+            <div className="relative w-full flex justify-center bg-black outline-none focus:outline-none ring-0 focus:ring-0">
               <video
                 src={videoDialogItem.linkUrl}
                 controls
                 autoPlay
                 playsInline
-                className="w-full h-full object-contain"
+                className="max-h-[70vh] w-auto object-contain outline-none focus:outline-none ring-0 focus:ring-0"
               />
             </div>
           ) : (
@@ -337,13 +386,13 @@ export const TemplateSelection = () => {
               暂无视频可播放
             </div>
           )}
-          <div className="p-4 bg-background border-t border-border/50 flex items-center justify-between gap-3">
-            <div className="flex-1 min-w-0 pr-4">
-              <p className="text-sm font-medium truncate text-foreground" title={videoDialogItem?.title}>
+          <div className="w-full p-4 bg-background border-t border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="w-full sm:flex-1 min-w-0 pr-0 sm:pr-4">
+              <p className="text-sm font-medium line-clamp-2 text-foreground" title={videoDialogItem?.title}>
                 {videoDialogItem?.title}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
               <Button 
                 type="button" 
                 variant="secondary" 

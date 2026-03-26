@@ -44,6 +44,7 @@ export type CreateVideoHistoryRequest = {
   template_name?: string | null;
   thumbnail_url?: string | null;
   script?: string | null;
+  skip_transfer?: boolean;
 };
 
 export type CreateVideoHistoryResponse = {

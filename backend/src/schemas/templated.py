@@ -68,6 +68,7 @@ class CreateVideoHistoryRequest(BaseModel):
     template_name: str | None = Field(default=None, description='Recipe/template name')
     thumbnail_url: str | None = Field(default=None, description='Thumbnail url for history card')
     script: str | None = Field(default=None, description='Script text for history detail')
+    skip_transfer: bool = Field(default=False, description='Skip uploading to OSS if already on OSS')
 
 
 class CreateVideoHistoryResponse(BaseModel):
