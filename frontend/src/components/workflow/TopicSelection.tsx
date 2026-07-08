@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo, useCallback, useEffect } from "react";
 import { ExternalLink, Flame, Pencil, Plus, RefreshCw, Search, Sparkles, TrendingUp, Trash2 } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,9 @@ import { useNavigate } from "react-router-dom";
 import { EditTopicDialog } from "@/components/workflow/EditTopicDialog";
 
 const WORKFLOW_AUTH_REQUIRED_EVENT = "ccuriage:workflow-auth-required";
-const SECONDARY_TAGS: TopicSecondaryTag[] = ["小红书", "视频号", "抖音", "快手"];
+const SECONDARY_TAGS: TopicSecondaryTag[] = ["精选", "小红书", "视频号", "抖音", "快手"];
+const RECOMMENDED_SECONDARY_TAGS = ["热点"] as const;
+const TOPIC_PAGE_SIZE = 40;
 
 function to_workflow_topic(item: TopicItem): Topic {
   return {
@@ -104,6 +106,7 @@ export const TopicSelection = () => {
   const [editTopic, setEditTopic] = useState<Topic | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const customTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token) ?? "";
   const require_login_first = () => {
@@ -115,8 +118,10 @@ export const TopicSelection = () => {
   };
 
 
+  // 推荐分类下的单选标签（含热点和平台标签，互斥）
+  const [selectedRecommendedTag, setSelectedRecommendedTag] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const can_select_secondary_tag = activeCategory !== "recommended" && activeCategory !== "custom";
+  const can_select_secondary_tag = activeCategory !== "custom";
   const category_tabs = useMemo(() => {
     const base = [...TOPIC_CATEGORIES];
     if (!base.some((c) => c.id === "custom")) {
@@ -133,46 +138,109 @@ export const TopicSelection = () => {
   });
 
   useEffect(() => {
-    if (can_select_secondary_tag) {
-      return;
+    if (activeCategory !== "recommended") {
+      setSelectedRecommendedTag(null);
     }
-    setSelectedSecondaryTag(null);
-  }, [can_select_secondary_tag]);
+    if (activeCategory === "custom") {
+      setSelectedSecondaryTag(null);
+    }
+  }, [activeCategory]);
 
-  const topics_query = useQuery({
-    queryKey: ["topics", activeCategory, selectedSecondaryTag, searchQuery, showHotOnly],
-    queryFn: async () => {
+  const should_fetch_server_topics = !(
+    activeCategory === "recommended" && selectedRecommendedTag === "热点"
+  );
+
+  const topics_query = useInfiniteQuery({
+    queryKey: ["topics", activeCategory, selectedSecondaryTag, selectedRecommendedTag, searchQuery, showHotOnly],
+    enabled: should_fetch_server_topics,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const offset = Number(pageParam) || 0;
+
       // recommended: show all non-custom topics (server-side exclude)
       if (activeCategory === "recommended") {
-        const { items } = await list_topics({
+        const platformTag =
+          selectedRecommendedTag && selectedRecommendedTag !== "热点"
+            ? (selectedRecommendedTag as TopicSecondaryTag)
+            : undefined;
+        const { items, total } = await list_topics({
           q: searchQuery.trim() || undefined,
           isTrending: true,
-          limit: 80,
+          secondaryTag: platformTag,
+          limit: TOPIC_PAGE_SIZE,
+          offset,
           token,
         });
-        return items;
+        return {
+          items,
+          total,
+          nextOffset: offset + items.length,
+        };
       }
+
       // custom: only custom topics
       if (activeCategory === "custom") {
-        const { items } = await list_topics({
+        const { items, total } = await list_topics({
           category: "custom",
           q: searchQuery.trim() || undefined,
-          limit: 80,
+          limit: TOPIC_PAGE_SIZE,
+          offset,
           token,
         });
-        return items;
+        return {
+          items,
+          total,
+          nextOffset: offset + items.length,
+        };
       }
-      const { items } = await list_topics({
+
+      const { items, total } = await list_topics({
         category: activeCategory,
         secondaryTag: selectedSecondaryTag ?? undefined,
         q: searchQuery.trim() || undefined,
         isHot: showHotOnly ? true : undefined,
-        limit: 80,
+        limit: TOPIC_PAGE_SIZE,
+        offset,
         token,
       });
-      return items;
+      return {
+        items,
+        total,
+        nextOffset: offset + items.length,
+      };
+    },
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.items.length) return undefined;
+      return lastPage.nextOffset < lastPage.total ? lastPage.nextOffset : undefined;
     },
   });
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target) return;
+    if (!topics_query.hasNextPage) return;
+    if (topics_query.isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void topics_query.fetchNextPage();
+        }
+      },
+      {
+        root: null,
+        rootMargin: "200px 0px",
+        threshold: 0,
+      }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [
+    topics_query.hasNextPage,
+    topics_query.isFetchingNextPage,
+    topics_query.fetchNextPage,
+    topics_query.data?.pages.length,
+  ]);
 
   const create_mutation = useMutation({
     mutationFn: (payload: Parameters<typeof create_topic>[0]["payload"]) =>
@@ -230,7 +298,19 @@ export const TopicSelection = () => {
   const filteredTopics = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const serverTopics = (topics_query.data ?? []).map(to_workflow_topic);
+    const serverTopics = (topics_query.data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .map(to_workflow_topic);
+    const serverTopicsOrdered =
+      activeCategory !== "recommended" &&
+      activeCategory !== "custom" &&
+      !selectedSecondaryTag
+        ? [...serverTopics].sort((a, b) => {
+            const aPinned = a.tags.includes("精选") ? 1 : 0;
+            const bPinned = b.tags.includes("精选") ? 1 : 0;
+            return bPinned - aPinned;
+          })
+        : serverTopics;
 
     const hotspotTopics: Topic[] =
       activeCategory === "recommended"
@@ -245,11 +325,19 @@ export const TopicSelection = () => {
             .filter((t) => (q ? t.title.toLowerCase().includes(q) : true))
         : [];
 
-    // 推荐页：热点优先展示
-    return activeCategory === "recommended"
-      ? [...hotspotTopics, ...serverTopics]
-      : serverTopics;
-  }, [activeCategory, hotspots_query.data, searchQuery, topics_query.data]);
+    // 推荐页：热点优先展示，如果选中"热点"二级标签只显示热点数据
+    if (activeCategory === "recommended") {
+      if (selectedRecommendedTag === "热点") {
+        return hotspotTopics;
+      }
+      // 如果选了平台标签，server topics 已经由 API 过滤，不显示 hotspot
+      if (selectedRecommendedTag) {
+        return serverTopics;
+      }
+      return [...hotspotTopics, ...serverTopics];
+    }
+    return serverTopicsOrdered;
+  }, [activeCategory, hotspots_query.data, searchQuery, selectedRecommendedTag, selectedSecondaryTag, topics_query.data]);
 
   const handleSelectTopic = (topic: Topic) => {
     if (!require_login_first()) return;
@@ -296,9 +384,10 @@ export const TopicSelection = () => {
       {/* Tabs and Search */}
       <div className="flex-shrink-0 mb-5">
         <div className="rounded-xl bg-gradient-to-r from-card/60 via-card/50 to-card/60 backdrop-blur-md border border-border/30 shadow-md hover:shadow-lg transition-shadow p-3">
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Row 1: Category Tabs + Search */}
+          <div className="flex items-center gap-3 flex-wrap">
             {/* Category Tabs */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 flex-1">
               {category_tabs.map((cat) => (
                 <button
                   key={cat.id}
@@ -316,66 +405,8 @@ export const TopicSelection = () => {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full">
-              <span className="text-xs text-muted-foreground">二级标签</span>
-              {SECONDARY_TAGS.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  disabled={!can_select_secondary_tag}
-                  onClick={() => {
-                    if (!can_select_secondary_tag) return;
-                    setSelectedSecondaryTag((prev) => (prev === tag ? null : tag));
-                  }}
-                  className={cn(
-                    "px-3 py-1.5 rounded-full text-xs border transition-all duration-200",
-                    selectedSecondaryTag === tag && can_select_secondary_tag
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-card/60 text-muted-foreground border-border/40",
-                    can_select_secondary_tag
-                      ? "hover:border-primary/40 hover:text-foreground"
-                      : "opacity-50 cursor-not-allowed"
-                  )}
-                >
-                  {tag}
-                </button>
-              ))}
-              {!can_select_secondary_tag ? (
-                <span className="text-xs text-muted-foreground">请先选择一级分类</span>
-              ) : null}
-            </div>
-
-            {activeCategory === "recommended" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2 border-border/50 shadow-sm hover:shadow-md transition-shadow"
-                onClick={() => refresh_hotspots_mutation.mutate()}
-                disabled={refresh_hotspots_mutation.isPending}
-              >
-                <RefreshCw className={cn("w-4 h-4", refresh_hotspots_mutation.isPending && "animate-spin")} />
-                {refresh_hotspots_mutation.isPending ? "刷新中..." : "刷新热点"}
-              </Button>
-            ) : null}
-
-        {/* Hot Filter */}
-        {/* {activeCategory !== "recommended" && activeCategory !== "custom" && (
-          <button
-            onClick={() => setShowHotOnly(!showHotOnly)}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm transition-all duration-300",
-              showHotOnly
-                ? "bg-tag-hot/10 text-tag-hot shadow-sm"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            )}
-          >
-            <Flame className="w-3.5 h-3.5" />
-            热点
-          </button>
-        )} */}
-
-            {/* Search */}
-            <div className="flex items-center gap-2 flex-1 min-w-[260px] max-w-xl ml-auto">
+            {/* Search + New button */}
+            <div className="flex items-center gap-2 min-w-[260px] max-w-xl">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
@@ -385,8 +416,6 @@ export const TopicSelection = () => {
                   className="pl-10 bg-gradient-to-r from-card/70 to-card/50 border-border/50 focus:border-primary/50 transition-colors shadow-sm"
                 />
               </div>
-
-              {/* 右侧「新增」：分类 + 可选爆款 */}
               <Button
                 type="button"
                 onClick={() => {
@@ -400,6 +429,78 @@ export const TopicSelection = () => {
                 新增
               </Button>
             </div>
+          </div>
+
+          {/* Row 2: Secondary Tags */}
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <span className="text-xs text-muted-foreground">二级标签</span>
+
+            {/* 推荐分类：热点 + 平台标签（单选互斥） */}
+            {activeCategory === "recommended" && (
+              <>
+                {RECOMMENDED_SECONDARY_TAGS.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setSelectedRecommendedTag((prev) => (prev === tag ? null : tag))}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs border transition-all duration-200",
+                      selectedRecommendedTag === tag
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card/60 text-muted-foreground border-border/40 hover:border-primary/40 hover:text-foreground"
+                    )}
+                  >
+                    {tag}
+                  </button>
+                ))}
+                {SECONDARY_TAGS.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setSelectedRecommendedTag((prev) => (prev === tag ? null : tag))}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs border transition-all duration-200",
+                      selectedRecommendedTag === tag
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card/60 text-muted-foreground border-border/40 hover:border-primary/40 hover:text-foreground"
+                    )}
+                  >
+                    {tag}
+                  </button>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 border-border/50 shadow-sm hover:shadow-md transition-shadow h-7 px-2.5 text-xs"
+                  onClick={() => refresh_hotspots_mutation.mutate()}
+                  disabled={refresh_hotspots_mutation.isPending}
+                >
+                  <RefreshCw className={cn("w-3 h-3", refresh_hotspots_mutation.isPending && "animate-spin")} />
+                  {refresh_hotspots_mutation.isPending ? "刷新中..." : "刷新热点"}
+                </Button>
+              </>
+            )}
+
+            {/* 其他非自定义分类：平台标签 */}
+            {activeCategory !== "recommended" && activeCategory !== "custom" && SECONDARY_TAGS.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setSelectedSecondaryTag((prev) => (prev === tag ? null : tag))}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs border transition-all duration-200",
+                  selectedSecondaryTag === tag
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card/60 text-muted-foreground border-border/40 hover:border-primary/40 hover:text-foreground"
+                )}
+              >
+                {tag}
+              </button>
+            ))}
+
+            {activeCategory === "custom" && (
+              <span className="text-xs text-muted-foreground">请先选择一级分类</span>
+            )}
           </div>
         </div>
       </div>
@@ -472,132 +573,146 @@ export const TopicSelection = () => {
             ))}
           </div>
         ) : filteredTopics.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredTopics.map((topic, index) => (
-              <div
-                key={topic.id}
-                onClick={() => handleSelectTopic(topic)}
-                className={cn(
-                  "group relative p-0 rounded-xl bg-gradient-to-br from-card/85 via-card/55 to-primary/10 backdrop-blur-md border border-border/50 text-left transition-all duration-300 shadow-lg",
-                  "hover:shadow-2xl hover:border-primary/40 hover:-translate-y-1",
-                  "animate-slide-up overflow-hidden"
-                )}
-                style={{ animationDelay: `${index * 50}ms` }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleSelectTopic(topic);
-                  }
-                }}
-              >
-                {/* Hover gradient overlay */}
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl pointer-events-none">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-accent/15" />
-                </div>
+          <div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredTopics.map((topic, index) => (
+                <div
+                  key={topic.id}
+                  onClick={() => handleSelectTopic(topic)}
+                  className={cn(
+                    "group relative p-0 rounded-xl bg-gradient-to-br from-card/85 via-card/55 to-primary/10 backdrop-blur-md border border-border/50 text-left transition-all duration-300 shadow-lg",
+                    "hover:shadow-2xl hover:border-primary/40 hover:-translate-y-1",
+                    "animate-slide-up overflow-hidden"
+                  )}
+                  style={{ animationDelay: `${index * 50}ms` }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelectTopic(topic);
+                    }
+                  }}
+                >
+                  {/* Hover gradient overlay */}
+                  <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl pointer-events-none">
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-accent/15" />
+                  </div>
 
-                {/* Inset ring */}
-                <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 group-hover:ring-primary/25 transition-colors pointer-events-none" />
+                  {/* Inset ring */}
+                  <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 group-hover:ring-primary/25 transition-colors pointer-events-none" />
 
-                <div className="relative z-10 p-4 h-full flex flex-col">
-                  {(topic.isHot || topic.isTrending || can_edit_topic(topic.id)) && (
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        {topic.isHot && (
-                          <Badge
-                            variant="destructive"
-                            className="h-6 px-2 text-xs gap-1 shadow-sm"
-                          >
-                            <Flame className="w-3 h-3" />
-                            热点
-                          </Badge>
-                        )}
-                        {topic.isTrending && (
-                          <Badge className="h-6 px-2 text-xs gap-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white border-0 shadow-sm">
-                            <TrendingUp className="w-3 h-3" />
-                            爆款
-                          </Badge>
-                        )}
-                      </div>
+                  <div className="relative z-10 p-4 h-full flex flex-col">
+                    {(topic.isHot || topic.isTrending || topic.tags.includes("精选") || can_edit_topic(topic.id)) && (
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {topic.isHot && (
+                            <Badge
+                              variant="destructive"
+                              className="h-6 px-2 text-xs gap-1 shadow-sm"
+                            >
+                              <Flame className="w-3 h-3" />
+                              热点
+                            </Badge>
+                          )}
+                          {topic.isTrending && !topic.tags.includes("精选") && (
+                            <Badge className="h-6 px-2 text-xs gap-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white border-0 shadow-sm">
+                              <TrendingUp className="w-3 h-3" />
+                              爆款
+                            </Badge>
+                          )}
+                          {topic.tags.includes("精选") && (
+                            <Badge className="h-6 px-2 text-xs gap-1 bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white border-0 shadow-sm">
+                              <Sparkles className="w-3 h-3" />
+                              精选
+                            </Badge>
+                          )}
+                        </div>
 
-                      {can_edit_topic(topic.id) ? (
-                        <div className="flex items-center gap-1">
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            aria-label="编辑选题"
-                            className={cn(
-                              "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
-                              "hover:bg-background/90 hover:shadow-md transition-all"
-                            )}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!require_login_first()) return;
-                              setEditTopic(topic);
-                              setEditOpen(true);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
+                        {can_edit_topic(topic.id) ? (
+                          <div className="flex items-center gap-1">
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              aria-label="编辑选题"
+                              className={cn(
+                                "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
+                                "hover:bg-background/90 hover:shadow-md transition-all"
+                              )}
+                              onClick={(e) => {
                                 e.stopPropagation();
                                 if (!require_login_first()) return;
                                 setEditTopic(topic);
                                 setEditOpen(true);
-                              }
-                            }}
-                          >
-                            <Pencil className="w-4 h-4 text-muted-foreground" />
-                          </div>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            aria-label="删除选题"
-                            className={cn(
-                              "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
-                              "hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all text-muted-foreground"
-                            )}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!require_login_first()) return;
-                              if (window.confirm("确定要删除该选题吗？")) {
-                                delete_mutation.mutate(topic.id);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (!require_login_first()) return;
+                                  setEditTopic(topic);
+                                  setEditOpen(true);
+                                }
+                              }}
+                            >
+                              <Pencil className="w-4 h-4 text-muted-foreground" />
+                            </div>
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              aria-label="删除选题"
+                              className={cn(
+                                "h-6 px-2 rounded-md border border-border/40 bg-background/70 backdrop-blur shadow-sm flex items-center justify-center",
+                                "hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all text-muted-foreground"
+                              )}
+                              onClick={(e) => {
                                 e.stopPropagation();
                                 if (!require_login_first()) return;
                                 if (window.confirm("确定要删除该选题吗？")) {
                                   delete_mutation.mutate(topic.id);
                                 }
-                              }
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4" />
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (!require_login_first()) return;
+                                  if (window.confirm("确定要删除该选题吗？")) {
+                                    delete_mutation.mutate(topic.id);
+                                  }
+                                }
+                              }}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </div>
                           </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {/* Title */}
-                  <div
-                    className={cn(
-                      "flex-1 flex items-center",
-                      topic.isHot || topic.isTrending || can_edit_topic(topic.id) ? "mt-3" : "mt-0"
+                        ) : null}
+                      </div>
                     )}
-                  >
-                    <TopicTitle
-                      title={topic.title}
-                      withTopPadding={false}
-                      linkUrl={topic.linkUrl ?? null}
-                    />
+
+                    {/* Title */}
+                    <div
+                      className={cn(
+                        "flex-1 flex items-center",
+                        topic.isHot || topic.isTrending || topic.tags.includes("精选") || can_edit_topic(topic.id)
+                          ? "mt-3"
+                          : "mt-0"
+                      )}
+                    >
+                      <TopicTitle
+                        title={topic.title}
+                        withTopPadding={false}
+                        linkUrl={topic.linkUrl ?? null}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            {topics_query.isFetchingNextPage ? (
+              <div className="py-4 text-center text-xs text-muted-foreground">正在加载更多...</div>
+            ) : null}
+            <div ref={loadMoreRef} className="h-2" />
           </div>
         ) : searchQuery.trim() ? (
           // 只有“搜索无结果”才出现：搜索图标 + 暂无匹配文案

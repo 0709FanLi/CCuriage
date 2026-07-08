@@ -28,6 +28,10 @@ class TopicPublic(BaseModel):
     is_hot: bool = False
     is_trending: bool = False
     link_url: str | None = Field(default=None, description='Optional source link for this topic')
+    template_link_url: str | None = Field(
+        default=None,
+        description='Optional playable template video link for template page',
+    )
 
 
 class TopicCreate(BaseModel):
@@ -39,6 +43,10 @@ class TopicCreate(BaseModel):
     is_hot: bool = False
     is_trending: bool = False
     link_url: str | None = Field(default=None, description='Optional source link for this topic')
+    template_link_url: str | None = Field(
+        default=None,
+        description='Optional playable template video link for template page',
+    )
 
 
 class TopicUpdate(BaseModel):
@@ -50,6 +58,11 @@ class TopicUpdate(BaseModel):
         default=None,
         max_length=2048,
         description='Optional source link for this topic',
+    )
+    template_link_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description='Optional playable template video link for template page',
     )
 
 

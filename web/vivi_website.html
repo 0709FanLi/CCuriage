@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vivi — From Void to Vivi</title>
+<meta name="description" content="vivi is an AI-driven women's health companion that transforms fragmented body signals into clarity, personalized insights, and daily vitality.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,900;1,300;1,900&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --color-bg: #F8F6F2;
+    --color-surface: #FFFFFF;
+    --color-border: #E8E2D8;
+    --color-primary: #A48FD8;
+    --color-primary-pressed: #8A72C0;
+    --color-primary-deep: #6B54A8;
+    --color-secondary: #E0D1E8;
+    --color-primary-pale: #F0EAF8;
+    --color-text-primary: #1A1714;
+    --color-text-secondary: #4A4540;
+    --color-text-muted: #9A9088;
+    --font-sans: 'DM Sans', sans-serif;
+    --font-serif: 'DM Serif Display', serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-bg);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(248,246,242,0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--color-border);
+    padding: 0 40px;
+    height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-logo {
+    font-family: var(--font-sans);
+    font-weight: 300;
+    font-size: 26px;
+    letter-spacing: 0.12em;
+    color: var(--color-primary-deep);
+  }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    color: var(--color-text-secondary);
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--color-primary-pressed); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 120px 24px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(164,143,216,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -150px; left: -150px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(224,209,232,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .hero-label {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--color-primary);
+    margin-bottom: 32px;
+  }
+  .hero h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(42px, 7vw, 80px);
+    font-weight: 400;
+    line-height: 1.05;
+    color: var(--color-text-primary);
+    margin-bottom: 28px;
+    letter-spacing: -0.01em;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--color-primary-deep);
+  }
+  .hero-sub {
+    font-size: 18px;
+    font-weight: 300;
+    color: var(--color-text-secondary);
+    max-width: 520px;
+    line-height: 1.7;
+    margin-bottom: 48px;
+  }
+  .hero-cta {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 15px; font-weight: 500;
+    padding: 16px 40px;
+    border-radius: 50px;
+    text-decoration: none;
+    transition: background 0.25s, transform 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .hero-cta:hover {
+    background: var(--color-primary-pressed);
+    transform: translateY(-2px);
+  }
+  .hero-tagline {
+    margin-top: 64px;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    color: var(--color-text-muted);
+  }
+
+  /* ── SECTION COMMON ── */
+  section { padding: 100px 24px; }
+  .container { max-width: 960px; margin: 0 auto; }
+  .section-label {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--color-primary);
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: var(--font-serif);
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 400;
+    line-height: 1.2;
+    margin-bottom: 24px;
+    color: var(--color-text-primary);
+  }
+  .section-desc {
+    font-size: 16px;
+    font-weight: 300;
+    color: var(--color-text-secondary);
+    max-width: 640px;
+    line-height: 1.75;
+  }
+
+  /* ── ABOUT / PROBLEM ── */
+  .about { background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    margin-top: 48px;
+  }
+  .about-card {
+    padding: 36px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-bg);
+  }
+  .about-card h3 {
+    font-size: 18px; font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--color-text-primary);
+  }
+  .about-card p {
+    font-size: 15px; font-weight: 300;
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+  }
+  .about-card .card-icon {
+    display: inline-flex;
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: var(--color-primary-pale);
+    align-items: center; justify-content: center;
+    margin-bottom: 20px;
+    color: var(--color-primary);
+    font-size: 20px;
+  }
+
+  /* ── FEATURES ── */
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-top: 56px;
+  }
+  .feature-item {
+    padding: 32px 28px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    transition: box-shadow 0.3s, transform 0.3s;
+  }
+  .feature-item:hover {
+    box-shadow: 0 8px 32px rgba(164,143,216,0.1);
+    transform: translateY(-4px);
+  }
+  .feature-num {
+    font-size: 36px; font-weight: 700;
+    color: var(--color-primary-pale);
+    font-feature-settings: 'tnum';
+    margin-bottom: 16px;
+  }
+  .feature-item h3 {
+    font-size: 17px; font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--color-text-primary);
+  }
+  .feature-item p {
+    font-size: 14px; font-weight: 300;
+    color: var(--color-text-secondary);
+    line-height: 1.65;
+  }
+
+  /* ── PRIVACY ── */
+  .privacy { background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .privacy-list {
+    margin-top: 40px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .privacy-item {
+    display: flex; gap: 20px;
+    align-items: flex-start;
+  }
+  .privacy-icon {
+    flex-shrink: 0;
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: var(--color-primary-pale);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--color-primary);
+    font-size: 18px;
+  }
+  .privacy-item h4 {
+    font-size: 15px; font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--color-text-primary);
+  }
+  .privacy-item p {
+    font-size: 14px; font-weight: 300;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+  }
+
+  /* ── SUPPORT ── */
+  .support .support-box {
+    margin-top: 40px;
+    padding: 40px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+  }
+  .support-box p {
+    font-size: 15px; font-weight: 300;
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  .support-box a {
+    color: var(--color-primary-pressed);
+    text-decoration: none;
+    font-weight: 500;
+    border-bottom: 1px solid var(--color-secondary);
+    transition: border-color 0.2s;
+  }
+  .support-box a:hover { border-color: var(--color-primary-pressed); }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 60px 24px;
+    border-top: 1px solid var(--color-border);
+    text-align: center;
+  }
+  .footer-logo {
+    font-family: var(--font-sans);
+    font-weight: 300;
+    font-size: 24px;
+    letter-spacing: 0.12em;
+    color: var(--color-primary-deep);
+    margin-bottom: 12px;
+  }
+  .footer-tagline {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--color-text-muted);
+    margin-bottom: 32px;
+  }
+  .footer-links {
+    display: flex; justify-content: center; gap: 28px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .footer-links a {
+    font-size: 13px; font-weight: 400;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--color-primary-pressed); }
+  .footer-copy {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    line-height: 1.8;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    nav { padding: 0 20px; }
+    .nav-links { display: none; }
+    .about-grid { grid-template-columns: 1fr; gap: 24px; }
+    .features-grid { grid-template-columns: 1fr; }
+    section { padding: 64px 20px; }
+    .hero { padding: 100px 20px 64px; }
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero-label, .hero h1, .hero-sub, .hero-cta, .hero-tagline {
+    animation: fadeUp 0.8s ease-out both;
+  }
+  .hero h1 { animation-delay: 0.1s; }
+  .hero-sub { animation-delay: 0.2s; }
+  .hero-cta { animation-delay: 0.35s; }
+  .hero-tagline { animation-delay: 0.5s; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">vivi</div>
+  <div class="nav-links">
+    <a href="#about">About</a>
+    <a href="#features">Features</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#support">Support</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-label">For Passion</div>
+  <h1>From Void<br>to <em>Vivi</em></h1>
+  <p class="hero-sub">
+    Your body has been whispering for years. vivi is the AI companion that finally listens — turning fragmented health signals into clarity, insight, and vitality.
+  </p>
+  <a href="#features" class="hero-cta">
+    Discover vivi
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="hero-tagline">FROM VOID TO VIVI &nbsp;·&nbsp; FOR PASSION</div>
+</section>
+
+<!-- ABOUT -->
+<section class="about" id="about">
+  <div class="container">
+    <div class="section-label">About vivi</div>
+    <h2 class="section-title">Your body's most attentive companion.</h2>
+    <p class="section-desc">
+      Over 70% of women between 35 and 55 experience unexplained fatigue, mood shifts, or chronic discomfort — and are told it's "normal." vivi exists to break that silence.
+    </p>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="card-icon">✦</div>
+        <h3>AI-Powered Health Insights</h3>
+        <p>vivi uses conversational AI to make sense of your cycle, hormones, skin changes, and daily habits — connecting the dots that traditional tracking can't.</p>
+      </div>
+      <div class="about-card">
+        <div class="card-icon">◉</div>
+        <h3>Personalized from Day One</h3>
+        <p>From your very first questionnaire, vivi builds a health profile unique to you — no generic advice, no cookie-cutter plans. Every insight is tailored to your body's signals.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="container">
+    <div class="section-label">Core Features</div>
+    <h2 class="section-title">Everything your body needs you to know.</h2>
+    <p class="section-desc">
+      vivi integrates menstrual & hormonal tracking, ovarian & breast health monitoring, skin analysis, and lifestyle coaching into one seamless experience.
+    </p>
+    <div class="features-grid">
+      <div class="feature-item">
+        <div class="feature-num">01</div>
+        <h3>Health Dashboard</h3>
+        <p>A multi-dimensional health assessment across menstrual & hormonal, ovarian & breast, skin & aging dimensions — with personalized risk scoring.</p>
+      </div>
+      <div class="feature-item">
+        <div class="feature-num">02</div>
+        <h3>AI Health Plans</h3>
+        <p>Personalized diet, supplement, exercise, and lifestyle recommendations generated by AI based on your unique health profile and daily tracking data.</p>
+      </div>
+      <div class="feature-item">
+        <div class="feature-num">03</div>
+        <h3>Daily Check-ins</h3>
+        <p>Simple, habit-forming daily tracking with AI-powered weekly and monthly reviews that reveal patterns and celebrate your progress.</p>
+      </div>
+      <div class="feature-item">
+        <div class="feature-num">04</div>
+        <h3>Skin Analysis</h3>
+        <p>AI-powered facial analysis that tracks skin changes over time and correlates them with hormonal patterns for deeper health insights.</p>
+      </div>
+      <div class="feature-item">
+        <div class="feature-num">05</div>
+        <h3>Lab Report Reading</h3>
+        <p>Upload your medical reports and let vivi's AI interpret the results in plain language, integrating findings into your overall health picture.</p>
+      </div>
+      <div class="feature-item">
+        <div class="feature-num">06</div>
+        <h3>Talk with vivi</h3>
+        <p>An always-available AI health companion you can talk to about symptoms, concerns, or just how you're feeling today — with empathy and evidence-based guidance.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="privacy" id="privacy">
+  <div class="container">
+    <div class="section-label">Privacy & Data</div>
+    <h2 class="section-title">Your data belongs to you. Period.</h2>
+    <p class="section-desc">
+      We take the security and privacy of your health information seriously. vivi is designed with privacy at its core.
+    </p>
+    <div class="privacy-list">
+      <div class="privacy-item">
+        <div class="privacy-icon">🔒</div>
+        <div>
+          <h4>End-to-End Encryption</h4>
+          <p>All health data is encrypted in transit and at rest. Your personal information is never shared with third parties without your explicit consent.</p>
+        </div>
+      </div>
+      <div class="privacy-item">
+        <div class="privacy-icon">🚫</div>
+        <div>
+          <h4>No Data Selling</h4>
+          <p>We will never sell, rent, or trade your personal health data. Your information is used solely to provide and improve your vivi experience.</p>
+        </div>
+      </div>
+      <div class="privacy-item">
+        <div class="privacy-icon">📋</div>
+        <div>
+          <h4>Full Data Export & Deletion</h4>
+          <p>You can request complete account deletion at any time. We comply with CCPA and applicable data protection regulations.</p>
+        </div>
+      </div>
+      <div class="privacy-item">
+        <div class="privacy-icon">🤖</div>
+        <div>
+          <h4>AI Transparency</h4>
+          <p>All health reports and plans are clearly labeled as AI-generated. vivi's analysis is for informational purposes only and does not constitute medical diagnosis or advice.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SUPPORT -->
+<section class="support" id="support">
+  <div class="container">
+    <div class="section-label">Support</div>
+    <h2 class="section-title">We're here to help.</h2>
+    <div class="support-box">
+      <p>If you have any questions about vivi, your account, subscriptions, or data privacy, our support team is ready to assist you.</p>
+      <p>📧 Email: <a href="mailto:VIVI@curiage.com">VIVI@curiage.com</a></p>
+      <p>🏢 Company: Curiage Inc.</p>
+      <p>📍 Address: 30 N Gould St Ste R Sheridan, WY, 82801</p>
+      <p>We typically respond within 24 hours on business days.</p>
+      <p style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--color-border);">
+        <strong>Subscription Management</strong><br>
+        You can manage or cancel your subscription at any time through your device's App Store settings or within the vivi app under Settings → Subscription.
+      </p>
+      <p style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--color-border);">
+        <strong>Medical Disclaimer</strong><br>
+        vivi is a health and wellness information tool. It does not provide medical diagnoses, treatment recommendations, or clinical advice. The AI-generated content is for reference only. Always consult a qualified healthcare professional for medical concerns.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">vivi</div>
+  <div class="footer-tagline">FROM VOID TO VIVI &nbsp;·&nbsp; FOR PASSION</div>
+  <div class="footer-copy">
+    &copy; 2026 Curiage Inc. (vivi Health). All rights reserved.<br>
+    vivi is not a medical device. Content is AI-generated and for informational purposes only.<br>
+  </div>
+</footer>
+
+</body>
+</html>

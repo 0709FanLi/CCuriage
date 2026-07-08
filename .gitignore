@@ -1,27 +1,28 @@
 node_modules
 .env
-.env.example
 .venv
 .DS_Store
 .idea
 .vscode
 .pytest_cache
 .ruff_cache
-.ruff_cache
-
-public/
 
 __pycache__/
 
 # deployment artifacts (do not commit)
 backend.env
 *.tgz
+*.sql.gz
+backups/
+seed_topics_confirm_*.sql
 
 # local scratch / accidental secret files
 Untitled
 ${out_file}
 
 console-*
+.playwright-mcp/
+frontend/test-results/
 docs/monitoring_recommendations.md
 docs/check1.md
 docs/内容工具产品功能 Checklist.功能测试清单.xlsx

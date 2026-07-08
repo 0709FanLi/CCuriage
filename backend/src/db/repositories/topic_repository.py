@@ -25,6 +25,7 @@ class TopicRepository:
         query: str | None = None,
         is_hot: bool | None = None,
         is_trending: bool | None = None,
+        has_video: bool | None = None,
         source: str | None = None,
         user_id: int | None = None,
         limit: int = 50,
@@ -60,6 +61,10 @@ class TopicRepository:
             conditions.append(Topic.is_hot.is_(is_hot))
         if is_trending is not None:
             conditions.append(Topic.is_trending.is_(is_trending))
+        if has_video is True:
+            conditions.append(Topic.source_ref.isnot(None))
+        elif has_video is False:
+            conditions.append(Topic.source_ref.is_(None))
         if source:
             conditions.append(Topic.source == source)
 
@@ -87,6 +92,7 @@ class TopicRepository:
         is_trending: bool = False,
         source: str | None = None,
         source_ref: str | None = None,
+        template_ref: str | None = None,
         user_id: int | None = None,
     ) -> Topic:
         """Create a topic."""
@@ -100,6 +106,7 @@ class TopicRepository:
             is_trending=is_trending,
             source=source,
             source_ref=source_ref,
+            template_ref=template_ref,
         )
         session.add(topic)
         await session.flush()
@@ -118,6 +125,7 @@ class TopicRepository:
         title: str | None = None,
         is_trending: bool | None = None,
         source_ref: str | None | object = UNSET,
+        template_ref: str | None | object = UNSET,
     ) -> Topic:
         """Update mutable topic fields and flush."""
 
@@ -128,6 +136,8 @@ class TopicRepository:
         if source_ref is not UNSET:
             # Explicitly allow clearing the link by setting NULL.
             topic.source_ref = source_ref  # type: ignore[assignment]
+        if template_ref is not UNSET:
+            topic.template_ref = template_ref  # type: ignore[assignment]
 
         session.add(topic)
         await session.flush()

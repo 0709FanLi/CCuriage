@@ -27,7 +27,7 @@ const stepIcons: Record<WorkflowStep, React.ElementType> = {
 
 const STEP_LABELS_UPDATED: Record<WorkflowStep, string> = {
   1: "灵感选题",
-  2: "选择模板",
+  2: "选择爆款视频",
   3: "任务配置",
   4: "内容生成",
 };

@@ -24,6 +24,7 @@ async def list_topics(
     query: str | None = Query(default=None, alias='q'),
     is_hot: bool | None = Query(default=None, alias='isHot'),
     is_trending: bool | None = Query(default=None, alias='isTrending'),
+    has_video: bool | None = Query(default=None, alias='hasVideo'),
     source: str | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -40,6 +41,7 @@ async def list_topics(
         query=query,
         is_hot=is_hot,
         is_trending=is_trending,
+        has_video=has_video,
         source=source,
         user_id=int(user.id) if user else None,
         limit=limit,
@@ -55,6 +57,7 @@ async def list_topics(
                 is_hot=t.is_hot,
                 is_trending=t.is_trending,
                 link_url=t.source_ref,
+                template_link_url=t.template_ref,
             )
             for t in items
         ],
@@ -79,6 +82,7 @@ async def create_topic(
         is_trending=payload.is_trending,
         source='user',
         source_ref=payload.link_url,
+        template_ref=payload.template_link_url,
         user_id=int(user.id),
     )
     return TopicPublic(
@@ -89,6 +93,7 @@ async def create_topic(
         is_hot=topic.is_hot,
         is_trending=topic.is_trending,
         link_url=topic.source_ref,
+        template_link_url=topic.template_ref,
     )
 
 
@@ -101,12 +106,18 @@ async def update_topic(
     """Update a topic (partial)."""
 
     source_ref = payload.link_url if 'link_url' in payload.model_fields_set else UNSET
+    template_ref = (
+        payload.template_link_url
+        if 'template_link_url' in payload.model_fields_set
+        else UNSET
+    )
     topic = await _topic_service.update_topic(
         session=session,
         topic_id=topic_id,
         title=payload.title,
         is_trending=payload.is_trending,
         source_ref=source_ref,
+        template_ref=template_ref,
     )
     await session.commit()
     return TopicPublic(
@@ -117,6 +128,7 @@ async def update_topic(
         is_hot=topic.is_hot,
         is_trending=topic.is_trending,
         link_url=topic.source_ref,
+        template_link_url=topic.template_ref,
     )
 
 

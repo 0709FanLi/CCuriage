@@ -25,6 +25,7 @@ class TopicService:
         query: str | None = None,
         is_hot: bool | None = None,
         is_trending: bool | None = None,
+        has_video: bool | None = None,
         source: str | None = None,
         user_id: int | None = None,
         limit: int = 50,
@@ -40,6 +41,7 @@ class TopicService:
             query=query,
             is_hot=is_hot,
             is_trending=is_trending,
+            has_video=has_video,
             source=source,
             user_id=user_id,
             limit=limit,
@@ -57,6 +59,7 @@ class TopicService:
         is_trending: bool = False,
         source: str | None = None,
         source_ref: str | None = None,
+        template_ref: str | None = None,
         user_id: int | None = None,
     ) -> Topic:
         """Create a topic."""
@@ -70,6 +73,7 @@ class TopicService:
             is_trending=is_trending,
             source=source,
             source_ref=source_ref,
+            template_ref=template_ref,
             user_id=user_id,
         )
 
@@ -81,6 +85,7 @@ class TopicService:
         title: str | None = None,
         is_trending: bool | None = None,
         source_ref: str | None | object = UNSET,
+        template_ref: str | None | object = UNSET,
     ) -> Topic:
         """Partially update a topic."""
 
@@ -100,6 +105,7 @@ class TopicService:
             title=normalized_title,
             is_trending=is_trending,
             source_ref=source_ref,
+            template_ref=template_ref,
         )
 
     async def delete_topic(

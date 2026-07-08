@@ -70,11 +70,14 @@ export default function HistoryDetail() {
     setAuthOpen(true);
   };
 
-  if (historyVideoUrl) {
+  const videoUrl = historyVideoUrl ?? video_detail_query.data?.oss_url ?? null;
+  const detailLoaded = Boolean(video_detail_query.data);
+
+  if (videoUrl && detailLoaded) {
     return (
       <WorkflowProvider>
         <VideoHistoryResult
-          url={historyVideoUrl}
+          url={videoUrl}
           meta={{
             script: video_detail_query.data?.script ?? null,
             topic_title: video_detail_query.data?.topic_title ?? null,
@@ -86,19 +89,11 @@ export default function HistoryDetail() {
     );
   }
 
-  if (video_detail_query.data?.oss_url) {
+  if (videoUrl && video_detail_query.isLoading) {
     return (
-      <WorkflowProvider>
-        <VideoHistoryResult
-          url={video_detail_query.data.oss_url}
-          meta={{
-            script: video_detail_query.data?.script ?? null,
-            topic_title: video_detail_query.data?.topic_title ?? null,
-            template_name: video_detail_query.data?.template_name ?? null,
-            source_url: video_detail_query.data?.source_url ?? null,
-          }}
-        />
-      </WorkflowProvider>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-muted-foreground text-sm">加载中...</div>
+      </div>
     );
   }
 

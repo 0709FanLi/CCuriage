@@ -16,6 +16,7 @@ type TopicListResponse = {
     is_hot: boolean;
     is_trending: boolean;
     link_url?: string | null;
+    template_link_url?: string | null;
   }>;
   total: number;
 };
@@ -27,6 +28,7 @@ export async function list_topics(args: {
   q?: string;
   isHot?: boolean;
   isTrending?: boolean;
+  hasVideo?: boolean;
   source?: string;
   limit?: number;
   offset?: number;
@@ -39,6 +41,7 @@ export async function list_topics(args: {
   if (args.q) params.set("q", args.q);
   if (typeof args.isHot === "boolean") params.set("isHot", String(args.isHot));
   if (typeof args.isTrending === "boolean") params.set("isTrending", String(args.isTrending));
+  if (typeof args.hasVideo === "boolean") params.set("hasVideo", String(args.hasVideo));
   if (args.source) params.set("source", args.source);
   if (typeof args.limit === "number") params.set("limit", String(args.limit));
   if (typeof args.offset === "number") params.set("offset", String(args.offset));
@@ -55,6 +58,7 @@ export async function list_topics(args: {
       isHot: t.is_hot,
       isTrending: t.is_trending,
       linkUrl: t.link_url ?? null,
+      templateLinkUrl: t.template_link_url ?? null,
     })),
     total: data.total,
   };
@@ -69,6 +73,7 @@ export async function create_topic(args: { payload: TopicCreateRequest; token?: 
     is_hot: boolean;
     is_trending: boolean;
     link_url?: string | null;
+    template_link_url?: string | null;
   }>("/topics", {
     method: "POST",
     token: args.token,
@@ -79,6 +84,7 @@ export async function create_topic(args: { payload: TopicCreateRequest; token?: 
       is_trending: Boolean(args.payload.isTrending),
       is_hot: false,
       link_url: null,
+      template_link_url: null,
     },
   });
 
@@ -90,6 +96,7 @@ export async function create_topic(args: { payload: TopicCreateRequest; token?: 
     isHot: data.is_hot,
     isTrending: data.is_trending,
     linkUrl: data.link_url ?? null,
+    templateLinkUrl: data.template_link_url ?? null,
   };
 }
 
@@ -106,6 +113,7 @@ export async function create_custom_topic(args: { title: string; token?: string 
     is_hot: boolean;
     is_trending: boolean;
     link_url?: string | null;
+    template_link_url?: string | null;
   }>("/topics", {
     method: "POST",
     token: args.token,
@@ -116,6 +124,7 @@ export async function create_custom_topic(args: { title: string; token?: string 
       is_trending: false,
       is_hot: false,
       link_url: null,
+      template_link_url: null,
     },
   });
 
@@ -127,6 +136,7 @@ export async function create_custom_topic(args: { title: string; token?: string 
     isHot: data.is_hot,
     isTrending: data.is_trending,
     linkUrl: data.link_url ?? null,
+    templateLinkUrl: data.template_link_url ?? null,
   };
 }
 
@@ -139,12 +149,14 @@ export async function update_topic(topic_id: string, payload: TopicUpdateRequest
     is_hot: boolean;
     is_trending: boolean;
     link_url?: string | null;
+    template_link_url?: string | null;
   }>(`/topics/${encodeURIComponent(topic_id)}`, {
     method: "PATCH",
     body: {
       title: payload.title,
       is_trending: Boolean(payload.isTrending),
       link_url: payload.linkUrl ?? null,
+      template_link_url: payload.templateLinkUrl ?? null,
     },
   });
 
@@ -156,6 +168,7 @@ export async function update_topic(topic_id: string, payload: TopicUpdateRequest
     isHot: data.is_hot,
     isTrending: data.is_trending,
     linkUrl: data.link_url ?? null,
+    templateLinkUrl: data.template_link_url ?? null,
   };
 }
 

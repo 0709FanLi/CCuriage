@@ -25,6 +25,7 @@ class Topic(Base):
 
     source: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     source_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    template_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[object] = mapped_column(
         DateTime(timezone=True),

@@ -53,6 +53,7 @@ export const TemplateSelection = () => {
       if (activeCategory === "recommended") {
         return await list_topics({
           isTrending: true,
+          hasVideo: true,
           limit: PAGE_SIZE,
           offset,
         });
@@ -61,6 +62,7 @@ export const TemplateSelection = () => {
         category: activeCategory,
         secondaryTag: selectedSecondaryTag ?? undefined,
         isTrending: true,
+        hasVideo: true,
         limit: PAGE_SIZE,
         offset,
       });
@@ -73,12 +75,14 @@ export const TemplateSelection = () => {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const hasNextPage = page < totalPages;
   const canPrevPage = page > 1;
+  const getTemplateVideoUrl = (item: TopicItem): string | null =>
+    item.templateLinkUrl ?? item.linkUrl ?? null;
 
   const toWorkflowTemplate = (item: TopicItem): Template => ({
     id: item.id,
     name: item.title,
     type: creationType ?? "video",
-    thumbnail: item.linkUrl ?? "",
+    thumbnail: getTemplateVideoUrl(item) ?? "",
     description: "",
   });
 
@@ -89,16 +93,17 @@ export const TemplateSelection = () => {
 
   const recordHistory = async (item: TopicItem) => {
     if (!token) return;
-    if (!item.linkUrl) return;
+    const templateVideoUrl = getTemplateVideoUrl(item);
+    if (!templateVideoUrl) return;
     try {
       await create_video_history({
         token,
         payload: {
-          video_url: item.linkUrl,
+          video_url: templateVideoUrl,
           topic_title: selectedTopic?.title ?? item.category,
           template_id: String(item.id),
           template_name: item.title,
-          thumbnail_url: item.linkUrl,
+          thumbnail_url: templateVideoUrl,
           script: "",
           skip_transfer: true,
         },
@@ -115,13 +120,14 @@ export const TemplateSelection = () => {
       window.dispatchEvent(new CustomEvent(WORKFLOW_AUTH_REQUIRED_EVENT));
       return;
     }
-    if (!item.linkUrl) return;
+    const templateVideoUrl = getTemplateVideoUrl(item);
+    if (!templateVideoUrl) return;
 
     // Show loading toast and await history recording
     toast.promise(recordHistory(item), {
       loading: "正在生成并保存记录，请稍候...",
       success: () => {
-        const href = `/api/files/proxy?url=${encodeURIComponent(item.linkUrl!)}&download=true`;
+        const href = `/api/files/proxy?url=${encodeURIComponent(templateVideoUrl)}&download=true&filename=${encodeURIComponent(item.title)}`;
         const anchor = document.createElement("a");
         anchor.href = href;
         anchor.target = "_blank";
@@ -141,12 +147,13 @@ export const TemplateSelection = () => {
       window.dispatchEvent(new CustomEvent(WORKFLOW_AUTH_REQUIRED_EVENT));
       return;
     }
-    if (!item.linkUrl) return;
+    const templateVideoUrl = getTemplateVideoUrl(item);
+    if (!templateVideoUrl) return;
     
     toast.promise(recordHistory(item), {
       loading: "正在生成并保存记录，请稍候...",
       success: () => {
-        navigator.clipboard.writeText(item.linkUrl!).catch(() => {
+        navigator.clipboard.writeText(templateVideoUrl).catch(() => {
           console.error("Failed to copy text to clipboard");
         });
         navigate("/video/topic");
@@ -254,9 +261,9 @@ export const TemplateSelection = () => {
                     className="relative bg-black/80 cursor-pointer group"
                     onClick={() => setVideoDialogItem(item)}
                   >
-                    {item.linkUrl ? (
+                    {getTemplateVideoUrl(item) ? (
                       <video
-                        src={item.linkUrl}
+                        src={getTemplateVideoUrl(item)!}
                         muted
                         playsInline
                         preload="metadata"
@@ -371,10 +378,10 @@ export const TemplateSelection = () => {
         }
       }}>
         <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden bg-black/95 border-border/50 flex flex-col items-center">
-          {videoDialogItem?.linkUrl ? (
+          {videoDialogItem && getTemplateVideoUrl(videoDialogItem) ? (
             <div className="relative w-full flex justify-center bg-black outline-none focus:outline-none ring-0 focus:ring-0">
               <video
-                src={videoDialogItem.linkUrl}
+                src={getTemplateVideoUrl(videoDialogItem)!}
                 controls
                 autoPlay
                 playsInline

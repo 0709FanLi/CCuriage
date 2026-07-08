@@ -30,6 +30,7 @@ _ALLOWED_PROXY_DOMAINS = (
 async def proxy_file(
     url: str = Query(..., description='The URL to proxy'),
     download: bool = Query(False, description='Whether to force download'),
+    filename: str | None = Query(None, description='Custom filename for download'),
 ) -> StreamingResponse:
     """Proxy a file from a URL to avoid CORS issues and force download.
     Public endpoint, but restricted to known CDN domains to prevent SSRF.
@@ -49,8 +50,14 @@ async def proxy_file(
 
     headers = {}
     if download:
-        filename = url.split('/')[-1].split('?')[0] or 'downloaded_file'
-        encoded_filename = quote(filename)
+        if filename:
+            dl_filename = filename
+            url_ext = url.split('/')[-1].split('?')[0].rsplit('.', 1)
+            if len(url_ext) == 2 and not dl_filename.endswith(f'.{url_ext[1]}'):
+                dl_filename = f'{dl_filename}.{url_ext[1]}'
+        else:
+            dl_filename = url.split('/')[-1].split('?')[0] or 'downloaded_file'
+        encoded_filename = quote(dl_filename)
         headers['Content-Disposition'] = f"attachment; filename*=utf-8''{encoded_filename}"
 
     return StreamingResponse(_stream_file(), headers=headers)
